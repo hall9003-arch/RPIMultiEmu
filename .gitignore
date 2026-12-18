@@ -10,3 +10,4 @@ build/
 third_party/circle-stdlib/
 !third_party/circle-stdlib/.gitkeep
 third_party/fbneo/
+third_party/bm800pad/

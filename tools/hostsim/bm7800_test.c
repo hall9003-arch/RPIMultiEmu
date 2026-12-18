@@ -229,13 +229,20 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(s.last_target == BM_TARGET_BM7800);
 	assert(s.timeout_seconds == 0);
 
-	bm_bootmenu_parse_cfg("# comment\nlast=bma800xl\ntimeout=5\n", &s);
-	assert(s.last_target == BM_TARGET_BMA800XL);
+	bm_bootmenu_parse_cfg("# comment\nlast=bm800pad\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_BM800PAD);
 	assert(s.timeout_seconds == 5);
+	assert(strcmp(bm_bootmenu_target_name(BM_TARGET_BM800PAD), "BM800Pad") == 0);
 
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
-	assert(strstr(cfg, "last=bma800xl") != NULL);
+	assert(strstr(cfg, "last=bm800pad") != NULL);
 	assert(strstr(cfg, "timeout=5") != NULL);
+
+	/* Legacy bootmenu.cfg key migrates cleanly to BM_TARGET_BM800PAD */
+	bm_bootmenu_parse_cfg("last=bma800xl\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_BM800PAD);
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bm800pad") != NULL);
 
 	bm_bootmenu_parse_cfg("last=bmc64\ntimeout=3\n", &s);
 	assert(s.last_target == BM_TARGET_BMC64);
@@ -261,54 +268,47 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
 	assert(strstr(cfg, "last=bmfbneo") != NULL);
 
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4), "bm7800-rpi4.img") == 0);
+	/* Multi-boot SD card targets Raspberry Pi 5 only */
+	assert(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4) == NULL);
+	assert(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 4) == NULL);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 5), "bm7800-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 4), "bma800xl-rpi4.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMA800XL, 5), "bma800xl-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 4), "bmc64-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 5), "bm800pad-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 5), "bmc64-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 4), "bmcoleco-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600, 4), "bm2600-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600, 5), "bm2600-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 4), "bmfbneo-rpi4.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 5), "bmfbneo-rpi5.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bm7800-rpi4.img") != NULL);
+	assert(strstr(tb, "[pi4]") == NULL);
+	assert(strstr(tb, "[pi5]") != NULL);
 	assert(strstr(tb, "kernel=bm7800-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm7800.txt") != NULL);
 	assert(strstr(tb, "hdmi_group=1") != NULL);
 	assert(strstr(tb, "hdmi_mode=4") != NULL);
-	assert(strstr(tb, "hdmi_group:1=1") != NULL);
-	assert(strstr(tb, "hdmi_mode:1=4") != NULL);
 	assert(strstr(tb, "sdtv_mode=16") != NULL);
 	assert(strstr(tb, "include config-common.txt") == NULL);
 
-	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMA800XL, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bma800xl-rpi4.img") != NULL);
-	assert(strstr(tb, "kernel=bma800xl-rpi5.img") != NULL);
-	assert(strstr(tb, "cmdline=cmdline-bma800xl.txt") != NULL);
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM800PAD, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "[pi4]") == NULL);
+	assert(strstr(tb, "kernel=bm800pad-rpi5.img") != NULL);
+	assert(strstr(tb, "enable_uart=0") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bm800pad.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMC64, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmc64-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bmc64-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmc64.txt") != NULL);
 	assert(strstr(tb, "hdmi_group=1") != NULL);
 	assert(strstr(tb, "hdmi_mode=4") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMCOLECO, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmcoleco-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bmcoleco-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmcoleco.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM2600, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bm2600-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bm2600-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm2600.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMFBNEO, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmfbneo-rpi4.img") != NULL);
 	assert(strstr(tb, "kernel=bmfbneo-rpi5.img") != NULL);
 	assert(strstr(tb, "device_tree_address=0x0E000000") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmfbneo.txt") != NULL);

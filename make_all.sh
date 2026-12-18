@@ -30,8 +30,8 @@ BOARD=${BOARD:-pi4}
 RASPI=${BOARD#pi}
 
 case "$RASPI" in
-    4) KERNEL=kernel8-rpi4.img; BOOTMENU=bootmenu-rpi4; COLECO=bmcoleco-rpi4; A2600=bm2600-rpi4; FBNEO=bmfbneo-rpi4 ;;
-    5) KERNEL=kernel_2712.img;  BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600-rpi5; FBNEO=bmfbneo-rpi5 ;;
+    4) KERNEL=kernel8-rpi4.img ;;
+    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600-rpi5; FBNEO=bmfbneo-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -120,37 +120,43 @@ cd "$SRC_DIR"
 make clean >/dev/null
 make -j"$(nproc)"
 
-echo "=============================================================="
-echo "BUILD BOOT MENU (${BOOTMENU}.img)"
-echo "=============================================================="
-rm -f src/bootmenu/*.o src/bootmenu/*.d "${BOOTMENU}.img" "${BOOTMENU}.elf" "${BOOTMENU}.lst" "${BOOTMENU}.map"
-make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
-
-echo "=============================================================="
-echo "BUILD BMCOLECO (${COLECO}.img)"
-echo "=============================================================="
-rm -f src/coleco/*.o src/coleco/*.d build/coleco/kernel.o build/coleco/logging.o "${COLECO}.img" "${COLECO}.elf" "${COLECO}.lst" "${COLECO}.map"
-make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
-
-echo "=============================================================="
-echo "BUILD BM2600 (${A2600}.img)"
-echo "=============================================================="
-rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
-make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
-
-echo "=============================================================="
-echo "BUILD BMFBNEO (${FBNEO}.img)"
-echo "=============================================================="
-"$SRC_DIR/get_fbneo.sh"
-rm -f src/fbneo/*.o src/fbneo/*.d build/fbneo/kernel.o build/fbneo/logging.o "${FBNEO}.img" "${FBNEO}.elf" "${FBNEO}.lst" "${FBNEO}.map"
-make -f Makefile.fbneo TARGET="$FBNEO" -j"$(nproc)"
-FBNEO_END_HEX=$(aarch64-none-elf-nm -n "${FBNEO}.elf" | awk '$3 == "_end" { print $1; exit }')
-FBNEO_IMG_BYTES=$(wc -c < "${FBNEO}.img")
-echo "  ${FBNEO}.img: ${FBNEO_IMG_BYTES} bytes, _end=0x${FBNEO_END_HEX} (limit 0x0C080000)"
-if [ -n "$FBNEO_END_HEX" ] && [ $((0x$FBNEO_END_HEX)) -gt $((0x0C080000)) ]
+if [ "$RASPI" = "5" ]
 then
-    echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
-    exit 1
+    echo "=============================================================="
+    echo "BUILD BOOT MENU (${BOOTMENU}.img)"
+    echo "=============================================================="
+    rm -f src/bootmenu/*.o src/bootmenu/*.d "${BOOTMENU}.img" "${BOOTMENU}.elf" "${BOOTMENU}.lst" "${BOOTMENU}.map"
+    make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
+
+    echo "=============================================================="
+    echo "BUILD BMCOLECO (${COLECO}.img)"
+    echo "=============================================================="
+    rm -f src/coleco/*.o src/coleco/*.d build/coleco/kernel.o build/coleco/logging.o "${COLECO}.img" "${COLECO}.elf" "${COLECO}.lst" "${COLECO}.map"
+    make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
+
+    echo "=============================================================="
+    echo "BUILD BM2600 (${A2600}.img)"
+    echo "=============================================================="
+    rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
+    make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
+
+    echo "=============================================================="
+    echo "BUILD BMFBNEO (${FBNEO}.img)"
+    echo "=============================================================="
+    "$SRC_DIR/get_fbneo.sh"
+    rm -f src/fbneo/*.o src/fbneo/*.d build/fbneo/kernel.o build/fbneo/logging.o "${FBNEO}.img" "${FBNEO}.elf" "${FBNEO}.lst" "${FBNEO}.map"
+    make -f Makefile.fbneo TARGET="$FBNEO" -j"$(nproc)"
+    FBNEO_END_HEX=$(aarch64-none-elf-nm -n "${FBNEO}.elf" | awk '$3 == "_end" { print $1; exit }')
+    FBNEO_IMG_BYTES=$(wc -c < "${FBNEO}.img")
+    echo "  ${FBNEO}.img: ${FBNEO_IMG_BYTES} bytes, _end=0x${FBNEO_END_HEX} (limit 0x0C080000)"
+    if [ -n "$FBNEO_END_HEX" ] && [ $((0x$FBNEO_END_HEX)) -gt $((0x0C080000)) ]
+    then
+        echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
+        exit 1
+    fi
+    echo
+    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEO}.img for $BOARD"
+else
+    echo
+    echo "Built $KERNEL and armstub8-rpi4.bin for $BOARD (standalone BM7800)"
 fi
-echo
-echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEO}.img for $BOARD"

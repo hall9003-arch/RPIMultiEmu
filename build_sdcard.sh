@@ -117,11 +117,14 @@ do
     then
         source "$SRC_DIR/get_gnu_toolchain.sh"
         make -j"$(nproc)"
-        make -f Makefile.bootmenu TARGET="bootmenu-r${board}" -j"$(nproc)"
-        make -f Makefile.coleco TARGET="bmcoleco-r${board}" -j"$(nproc)"
-        make -f Makefile.a2600 TARGET="bm2600-r${board}" -j"$(nproc)"
-        "$SRC_DIR/get_fbneo.sh"
-        make -f Makefile.fbneo TARGET="bmfbneo-r${board}" -j"$(nproc)"
+        if [ "$board" = "pi5" ]
+        then
+            make -f Makefile.bootmenu TARGET="bootmenu-r${board}" -j"$(nproc)"
+            make -f Makefile.coleco TARGET="bmcoleco-r${board}" -j"$(nproc)"
+            make -f Makefile.a2600 TARGET="bm2600-r${board}" -j"$(nproc)"
+            "$SRC_DIR/get_fbneo.sh"
+            make -f Makefile.fbneo TARGET="bmfbneo-r${board}" -j"$(nproc)"
+        fi
     else
         ./clean_all.sh --keep-sdcard
         ./make_all.sh "$board"

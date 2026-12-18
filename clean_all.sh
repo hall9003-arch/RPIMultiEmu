@@ -28,7 +28,7 @@ then
 fi
 if [ "$KEEP_SDCARD" -eq 1 ]
 then
-    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu ! -name coleco-kernels ! -name a2600-kernels ! -name fbneo-kernels -exec rm -rf {} + 2>/dev/null
+    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu ! -name bm800pad ! -name coleco-kernels ! -name a2600-kernels ! -name fbneo-kernels -exec rm -rf {} + 2>/dev/null
 else
     rm -rf build
 fi

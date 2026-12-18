@@ -1,7 +1,7 @@
 //
-// bootmenu.h - Bare-metal Atari Multi-System Boot Menu for Raspberry Pi 4 & 5.
+// bootmenu.h - Bare-metal Retro Multi-System Boot Menu for Raspberry Pi 5.
 //
-// BM7800 / BM-Atari Boot Menu
+// Retro Bare-Metal Boot Menu
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -20,8 +20,8 @@
 #ifndef BM_BOOTMENU_H_
 #define BM_BOOTMENU_H_
 
-#if !defined(RASPPI) || RASPPI < 4
-#error "BM-Atari Boot Menu supports Raspberry Pi 4 and Raspberry Pi 5 only."
+#if !defined(RASPPI) || RASPPI < 5
+#error "Retro Bare-Metal Boot Menu supports Raspberry Pi 5 only."
 #endif
 
 #include <SDCard/emmc.h>
@@ -101,7 +101,7 @@ private:
     NavRight,
     NavOk,
     NavBoot7800,
-    NavBoot800XL,
+    NavBoot800Pad,
     NavBootC64,
     NavBootColeco,
     NavBoot2600,
@@ -152,7 +152,7 @@ private:
   bool m_bTargetReady[BM_TARGET_COUNT];
   bool m_bC64RomPresent[BM_C64_ROM_COUNT];
   bool m_bC64RomsReady;
-  int m_nSelected; // 0..3 = systems, 4 = AutoBoot timer, 5 = Shut Down
+  int m_nSelected; // 0..5 = systems, 6 = AutoBoot timer, 7 = Shut Down
   volatile bool m_bPowerOffRequested;
 
   // USB keyboards

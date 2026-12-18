@@ -1,14 +1,13 @@
-Retro Bare-Metal Multi-Boot SD Card (Pi 4 & Pi 5)
-=================================================
-Atari 7800 (BM7800) + Atari 800XL (BMA800XL) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600) + FinalBurn Neo Arcade (BMFBNeo)
+Retro Bare-Metal Multi-Boot SD Card (Pi 5)
+==========================================
+Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600) + FinalBurn Neo Arcade (BMFBNeo)
 
 Quick Start
 -----------
 1. Copy ALL files and folders from this directory to the root of a
    FAT32-formatted microSD card.
 2. Add your BIOS and game files into each system's subdirectory (see below).
-3. Insert the SD card into a Raspberry Pi 4 (4 B / 400) or Pi 5 (5 / 500 / 500+)
-   and power on.
+3. Insert the SD card into a Raspberry Pi 5 (5 / 500 / 500+) and power on.
 
 Per-System Subdirectory Layout
 ------------------------------
@@ -17,7 +16,7 @@ Per-System Subdirectory Layout
     /atari7800/bios/       Optional: 7800 BIOS (U).rom / 7800 BIOS (E).rom
     /atari7800/states/     Save states (.s0 - .s9)
 
-- Atari 800XL / 130XE / 5200 (BMA800XL, configured via root=/atari800):
+- Atari 800XL / 130XE / 5200 (BM800Pad, configured via root=/atari800):
     /atari800/ROM/         Optional: real Atari OS/BASIC/5200 ROMs (AltirraOS built-in)
     /atari800/disks/       Disk images (.atr .xfd .dcm)
     /atari800/programs/    Executables (.xex .com .exe)
@@ -97,14 +96,14 @@ FinalBurn Neo Arcade (BMFBNeo) Controls
 
 How Multi-Boot Works
 --------------------
-Normal power-on boots bootmenu-rpi4.img (Pi 4) or bootmenu-rpi5.img (Pi 5).
+Normal power-on boots bootmenu-rpi5.img on Raspberry Pi 5.
 Selecting a system writes a one-shot SD:/tryboot.txt and triggers Raspberry Pi
 hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
-  - bm7800-rpi4.img   / bm7800-rpi5.img    (cmdline-bm7800.txt)
-  - bma800xl-rpi4.img / bma800xl-rpi5.img  (cmdline-bma800xl.txt)
-  - bmc64-rpi4.img    / bmc64-rpi5.img     (cmdline-bmc64.txt)
-  - bmcoleco-rpi4.img / bmcoleco-rpi5.img  (cmdline-bmcoleco.txt)
-  - bm2600-rpi4.img   / bm2600-rpi5.img    (cmdline-bm2600.txt)
-  - bmfbneo-rpi4.img  / bmfbneo-rpi5.img   (cmdline-bmfbneo.txt)
-Because tryboot is one-shot in Pi 4/5 firmware, any subsequent reboot or power
+  - bm7800-rpi5.img    (cmdline-bm7800.txt)
+  - bm800pad-rpi5.img  (cmdline-bm800pad.txt)
+  - bmc64-rpi5.img     (cmdline-bmc64.txt)
+  - bmcoleco-rpi5.img  (cmdline-bmcoleco.txt)
+  - bm2600-rpi5.img    (cmdline-bm2600.txt)
+  - bmfbneo-rpi5.img   (cmdline-bmfbneo.txt)
+Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

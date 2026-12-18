@@ -1,9 +1,11 @@
 //
-// bootmenu.cpp - Bare-metal Atari Multi-System Boot Menu for Raspberry Pi 4 & 5.
+// bootmenu.cpp - Bare-metal Retro Multi-System Boot Menu for Raspberry Pi 5.
 //
-// Lets the user choose between Atari 7800 (BM7800) and Atari 800XL (BMA800XL)
-// on a single FAT32 SD card using Raspberry Pi 4 & 5 native hardware tryboot
-// (mailbox tag 0x00038064 + SD:/tryboot.txt + CBcmWatchdog::Restart(0)).
+// Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
+// Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600), and
+// FinalBurn Neo Arcade (BMFBNeo) on a single FAT32 SD card using Raspberry Pi 5
+// native hardware tryboot (mailbox tag 0x00038064 + SD:/tryboot.txt +
+// CBcmWatchdog::Restart(0)).
 //
 
 #include "bootmenu.h"
@@ -28,7 +30,7 @@ static const u32 TagNotifyReboot   = 0x00030048;
 static const u32 TagSetRebootFlags = 0x00038064;
 static const u32 RebootFlagTryboot = 1;
 
-// Port 1 GPIO pins (BMC64/BMA800XL/BM7800 Config 1: Up, Down, Left, Right, Fire1, Fire2)
+// Port 1 GPIO pins (BMC64/BM800Pad/BM7800 Config 1: Up, Down, Left, Right, Fire1, Fire2)
 static const unsigned kPort1Gpio[6] = {17, 18, 27, 22, 23, 24};
 
 // ARGB8888 palette
@@ -223,7 +225,7 @@ bool CBootMenuKernel::Initialize(void) {
   if (!mSerial.Initialize(115200)) return false;
   if (!mInterrupt.Initialize()) return false;
   if (!mLogger.Initialize(&mSerial)) return false;
-  mLogger.Write(FromMenu, LogNotice, "BM-Atari Boot Menu " BM7800_VERSION " (" BM7800_GIT ")");
+  mLogger.Write(FromMenu, LogNotice, "Retro Bare-Metal Boot Menu " BM7800_VERSION " (" BM7800_GIT ")");
 
   if (!mTimer.Initialize()) return false;
   if (!mGPIOManager.Initialize()) return false;
@@ -247,8 +249,12 @@ bool CBootMenuKernel::Initialize(void) {
   // Probe which kernels are installed on the SD card.
   char path[64];
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
-    snprintf(path, sizeof path, "SD:/%s",
-             bm_bootmenu_kernel_file((enum bm_boot_target)i, RASPPI));
+    const char *kernel = bm_bootmenu_kernel_file((enum bm_boot_target)i, RASPPI);
+    if (!kernel) {
+      m_bTargetReady[i] = false;
+      continue;
+    }
+    snprintf(path, sizeof path, "SD:/%s", kernel);
     m_bTargetReady[i] = FileExists(path);
   }
 
@@ -448,6 +454,10 @@ bool CBootMenuKernel::SaveSettings(void) {
 
 bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, size_t err_size) {
   const char *kernel = bm_bootmenu_kernel_file(target, RASPPI);
+  if (!kernel) {
+    snprintf(err_buf, err_size, "%s requires Raspberry Pi 5!", bm_bootmenu_target_name(target));
+    return false;
+  }
   char path[64];
   snprintf(path, sizeof path, "SD:/%s", kernel);
   if (!FileExists(path)) {
@@ -495,7 +505,7 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   const char *msg = "Booting emulator...";
   switch (target) {
   case BM_TARGET_BM7800:   msg = "Booting Atari 7800 ProSystem (BM7800)..."; break;
-  case BM_TARGET_BMA800XL: msg = "Booting Atari 800XL / XE / 5200 (BMA800XL)..."; break;
+  case BM_TARGET_BM800PAD: msg = "Booting Atari 800XL / XE / 5200 (BM800Pad)..."; break;
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
   case BM_TARGET_BM2600:   msg = "Booting Atari 2600 VCS (BM2600 / Stella)..."; break;
@@ -648,7 +658,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
 
   static const char *const kTitles[BM_TARGET_COUNT] = {
       "1. ATARI 7800 ProSystem  (BM7800)",
-      "2. ATARI 800XL / XE/5200 (BMA800XL)",
+      "2. ATARI 800XL / XE/5200 (BM800Pad)",
       "3. COMMODORE 64          (BMC64)",
       "4. COLECOVISION          (BMColeco)",
       "5. ATARI 2600 VCS        (BM2600)",
@@ -656,7 +666,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
-      "atari800 + AltirraOS | SD:/atari800/{ROM,disks,...}",
+      "atari800 + AltirraOS (NTSC) | SD:/atari800/{ROM,disks,...}",
       "VICE Bare-Metal | SD:/C64/{bios,disks,carts,tapes,prg}",
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
       "Stella 2600 VCS | SD:/atari2600/{roms,states}",
@@ -895,7 +905,7 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_1:
     case K_KP_1:       return NavBoot7800;
     case K_1 + 1:
-    case K_KP_2:       return NavBoot800XL;
+    case K_KP_2:       return NavBoot800Pad;
     case K_1 + 2:
     case K_KP_3:       return NavBootC64;
     case K_1 + 3:
@@ -1029,9 +1039,9 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
         if (!LaunchTarget(BM_TARGET_BM7800, status_msg, sizeof status_msg))
           status_err = true;
         break;
-      case NavBoot800XL:
-        m_nSelected = BM_TARGET_BMA800XL;
-        if (!LaunchTarget(BM_TARGET_BMA800XL, status_msg, sizeof status_msg))
+      case NavBoot800Pad:
+        m_nSelected = BM_TARGET_BM800PAD;
+        if (!LaunchTarget(BM_TARGET_BM800PAD, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavBootC64:

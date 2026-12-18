@@ -1,23 +1,22 @@
 #
-# Makefile.bootmenu - builds the bare-metal BM-Atari Boot Menu kernel
-# (bootmenu-rpi4.img for Pi 4, bootmenu-rpi5.img for Pi 5).
+# Makefile.bootmenu - builds the bare-metal Retro Multi-Boot Menu kernel
+# (bootmenu-rpi5.img for Raspberry Pi 5).
 #
-# Run after circle-stdlib has been built by ./make_all.sh:
-#   make -f Makefile.bootmenu TARGET=bootmenu-rpi4
+# Run after circle-stdlib has been built by ./make_all.sh pi5:
 #   make -f Makefile.bootmenu TARGET=bootmenu-rpi5
 #
 
 ROOT := $(CURDIR)
 
 ifeq ($(wildcard third_party/circle-stdlib/Config.mk),)
-$(error circle-stdlib is not configured. Run ./make_all.sh pi4 or ./make_all.sh pi5 first)
+$(error circle-stdlib is not configured. Run ./make_all.sh pi5 first)
 endif
 
 include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
-ifeq ($(filter 4 5,$(RASPPI)),)
-$(error BM-Atari Boot Menu supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
+ifneq ($(RASPPI),5)
+$(error Retro Bare-Metal Boot Menu supports Raspberry Pi 5 only (RASPPI=$(RASPPI)))
 endif
 
 BM7800_VERSION ?= $(shell sh tools/version.sh --semver)
@@ -51,6 +50,6 @@ LIBS := $(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 	$(CIRCLEHOME)/lib/libcircle.a
 
 EXTRACLEAN += $(OBJS) src/bootmenu/*.o src/bootmenu/*.d \
-              bootmenu-rpi4.* bootmenu-rpi5.*
+              bootmenu-rpi5.*
 
 -include $(DEPS)

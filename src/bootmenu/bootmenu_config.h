@@ -1,8 +1,8 @@
 /*
  * bootmenu_config.h - tryboot.txt generator and bootmenu.cfg persistence.
  *
- * Retro Bare-Metal Boot Menu (BM7800 + BMA800XL + BMC64 + BMColeco)
- * for Raspberry Pi 4 and 5
+ * Retro Bare-Metal Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600 + BMFBNeo)
+ * for Raspberry Pi 5
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -29,7 +29,7 @@ extern "C" {
 
 enum bm_boot_target {
 	BM_TARGET_BM7800   = 0,
-	BM_TARGET_BMA800XL = 1,
+	BM_TARGET_BM800PAD = 1,
 	BM_TARGET_BMC64    = 2,
 	BM_TARGET_BMCOLECO = 3,
 	BM_TARGET_BM2600   = 4,
@@ -51,11 +51,12 @@ void bm_bootmenu_parse_cfg(const char *text, struct bm_bootmenu_settings *s);
 /* Formats bootmenu.cfg text into OUT. Returns bytes written (excluding NUL). */
 int bm_bootmenu_format_cfg(const struct bm_bootmenu_settings *s, char *out, size_t out_size);
 
-/* Formats a complete Raspberry Pi 4 & 5 tryboot.txt for TARGET into OUT.
+/* Formats a complete Raspberry Pi 5 tryboot.txt for TARGET into OUT.
  * Returns bytes written (excluding NUL), or -1 on error. */
 int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out_size);
 
-/* Returns the expected kernel filename on SD:/ for TARGET and RASPI (4 or 5). */
+/* Returns the expected kernel filename on SD:/ for TARGET and RASPI (5),
+ * or NULL if TARGET is not supported on RASPI. */
 const char *bm_bootmenu_kernel_file(enum bm_boot_target target, int raspi);
 
 /* Returns a short display name for TARGET (e.g. "BM7800", "BMC64"). */

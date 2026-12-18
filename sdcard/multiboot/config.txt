@@ -1,23 +1,15 @@
 #
-# Retro Bare-Metal Multi-Boot SD Card for Raspberry Pi 4 & 5
-# (BM7800 + BMA800XL + BMC64 + BMColeco + BM2600 + BMFBNeo)
+# Retro Bare-Metal Multi-Boot SD Card for Raspberry Pi 5
+# (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600 + BMFBNeo)
 #
 # Normal power-on (and selecting "Reboot" inside any emulator) loads the
 # Retro Bare-Metal Boot Menu below. Selecting an emulator writes a one-shot
 # tryboot.txt and triggers a clean hardware reboot into that emulator.
 #
 # Note: HDMI video settings are kept directly in this file (not via include)
-# because BMC64's Pi 4/5 board driver parses /config.txt directly for
+# because BMC64's Pi 5 board driver parses /config.txt directly for
 # hdmi_group and hdmi_mode to select 720p vs 1080p.
 #
-
-[pi4]
-arm_64bit=1
-kernel_address=0x80000
-kernel=bootmenu-rpi4.img
-armstub=armstub8-rpi4.bin
-hdmi_group:1=1
-hdmi_mode:1=4
 
 [pi5]
 arm_64bit=1
