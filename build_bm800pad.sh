@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# build_bm800pad.sh - clones (or updates) hall9003-arch/BM800Pad (main branch)
+# build_bm800pad.sh - clones (or updates) hall9003-arch/BM800Pad (experiment branch)
 # into third_party/bm800pad/, builds its Raspberry Pi 5 kernel and SD card
 # assets from source, and stages them in build/bm800pad/.
 #
@@ -12,7 +12,7 @@ set -euo pipefail
 
 SRC_DIR=$(cd "$(dirname "$0")" && pwd)
 BM800PAD_REPO="${BM800PAD_REPO:-https://github.com/hall9003-arch/BM800Pad.git}"
-BM800PAD_BRANCH="${BM800PAD_BRANCH:-main}"
+BM800PAD_BRANCH="${BM800PAD_BRANCH:-experiment}"
 BM800PAD_SRC="$SRC_DIR/third_party/bm800pad"
 OUT_DIR="$SRC_DIR/build/bm800pad"
 SKIP_PATCHES=0

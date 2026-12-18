@@ -163,8 +163,6 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 		break;
 	case BM_TARGET_BM800PAD:
 		pi5_kernel = "bm800pad-rpi5.img";
-		/* Keep UART0 (GPIO14/15) disabled as configured by BM800Pad. */
-		pi5_extra  = "enable_uart=0\r\n";
 		cmdline    = "cmdline-bm800pad.txt";
 		label      = "BM800Pad (Atari 800XL / 130XE / 5200)";
 		break;

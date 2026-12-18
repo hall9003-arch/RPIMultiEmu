@@ -115,7 +115,7 @@ jobs:
           path: ~/.cache/bm7800/toolchains
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
-      - name: Build BM800Pad (Pi 5, main branch)
+      - name: Build BM800Pad (Pi 5, experiment branch)
         run: |
           chmod +x build_bm800pad.sh get_gnu_toolchain.sh
           ./build_bm800pad.sh --out build/bm800pad

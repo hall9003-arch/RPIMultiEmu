@@ -16,7 +16,7 @@ Per-System Subdirectory Layout
     /atari7800/bios/       Optional: 7800 BIOS (U).rom / 7800 BIOS (E).rom
     /atari7800/states/     Save states (.s0 - .s9)
 
-- Atari 800XL / 130XE / 5200 (BM800Pad, configured via root=/atari800):
+- Atari 800XL / 130XE / 5200 (BM800Pad, gpio_joysticks=1 joy1_mode=auto joy2_mode=auto root=/atari800):
     /atari800/ROM/         Optional: real Atari OS/BASIC/5200 ROMs (AltirraOS built-in)
     /atari800/disks/       Disk images (.atr .xfd .dcm)
     /atari800/programs/    Executables (.xex .com .exe)

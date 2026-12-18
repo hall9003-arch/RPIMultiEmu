@@ -291,7 +291,7 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM800PAD, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "[pi4]") == NULL);
 	assert(strstr(tb, "kernel=bm800pad-rpi5.img") != NULL);
-	assert(strstr(tb, "enable_uart=0") != NULL);
+	assert(strstr(tb, "enable_uart=0") == NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm800pad.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMC64, tb, sizeof(tb)) > 0);
