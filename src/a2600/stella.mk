@@ -1,5 +1,5 @@
 #
-# stella.mk - Stella 2014 Atari 2600 core source list for BM2600.
+# stella.mk - Stella 2014 Atari 2600 core source list for BM2600Pad.
 #
 
 STELLA_C_SRCS := \

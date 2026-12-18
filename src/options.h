@@ -1,7 +1,7 @@
 //
 // options.h
 //
-// BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+// RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
 //
 // This program is free software: you can redistribute it and/or modify
@@ -17,13 +17,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Reads key=value options from cmdline.txt on the SD card, and from
-// bm7800.cfg, where the BM7800 menu saves its settings. A setting in
-// bm7800.cfg wins over the same option in cmdline.txt.
+// Reads key=value options from cmdline.txt on the SD card, and from the
+// emulator's .cfg file, where its OSD menu saves settings. A setting in the
+// .cfg file wins over the same option in cmdline.txt.
 //
 
-#ifndef BM7800_OPTIONS_H_
-#define BM7800_OPTIONS_H_
+#ifndef RPIMULTIEMU_OPTIONS_H_
+#define RPIMULTIEMU_OPTIONS_H_
 
 #include <circle/bcmpropertytags.h>
 

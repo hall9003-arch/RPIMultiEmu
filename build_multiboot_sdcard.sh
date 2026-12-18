@@ -1,13 +1,13 @@
 #!/bin/bash
 #
-# build_multiboot_sdcard.sh - stages a combined 6-system Retro Bare-Metal
-# multi-boot FAT32 SD card image for Raspberry Pi 5 in
+# build_multiboot_sdcard.sh - stages a combined 6-system RPIMultiEmu
+# bare-metal multi-boot FAT32 SD card image for Raspberry Pi 5 in
 # build/sdcard-multiboot/:
 #   1. Atari 7800 ProSystem   (BM7800)    -> /atari7800/{bios,roms,states}
 #   2. Atari 800XL / XE/5200  (BM800Pad)  -> /atari800/{ROM,disks,programs,carts,tapes,states}
 #   3. Commodore 64           (BMC64)     -> /C64/{bios,disks,carts,tapes,prg,snapshots}
 #   4. ColecoVision           (BMColeco)  -> /coleco/{bios,roms,states}
-#   5. Atari 2600 VCS         (BM2600)    -> /atari2600/{roms,states}
+#   5. Atari 2600 VCS         (BM2600Pad) -> /atari2600/{roms,states}
 #   6. FinalBurn Neo Arcade   (BMFBNeo)   -> /fbneo/{bios,roms,states,saves}
 #
 # Usage:
@@ -59,7 +59,7 @@ fetch_latest_zip() {
     local repo="$1"
     local cache_sub="$2"
     local pattern="$3"
-    local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/bm7800/$cache_sub"
+    local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/rpimultiemu/$cache_sub"
     mkdir -p "$cache_dir"
     local release_json zip_url zip_name zip_path
     local auth_token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
@@ -165,9 +165,9 @@ then
     exit 1
 fi
 
-if [ ! -s "$A2600_DIR/bm2600-rpi5.img" ]
+if [ ! -s "$A2600_DIR/bm2600pad-rpi5.img" ]
 then
-    echo "Missing bm2600-rpi5.img in $A2600_DIR" >&2
+    echo "Missing bm2600pad-rpi5.img in $A2600_DIR" >&2
     exit 1
 fi
 
@@ -258,11 +258,11 @@ cp "$SRC_DIR/docs/COLECO_BIOS_README.txt" "$OUT_DIR/coleco/bios/README.txt"
 printf '%s\r\n' "Place ColecoVision cartridge images here: .col .cv .rom .bin .zip" > "$OUT_DIR/coleco/roms/README.txt"
 printf '%s\r\n' "BMColeco saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/coleco/states/README.txt"
 
-# 6. System 5: Atari 2600 VCS (BM2600 / Stella) -> /atari2600/{roms,states}
-cp "$A2600_DIR/bm2600-rpi5.img" "$OUT_DIR/bm2600-rpi5.img"
+# 6. System 5: Atari 2600 VCS (BM2600Pad / Stella + GPIO/4-Paddles) -> /atari2600/{roms,states}
+cp "$A2600_DIR/bm2600pad-rpi5.img" "$OUT_DIR/bm2600pad-rpi5.img"
 mkdir -p "$OUT_DIR/atari2600/roms" "$OUT_DIR/atari2600/states"
 printf '%s\r\n' "Place Atari 2600 cartridge images here: .a26 .bin .rom .zip (no BIOS required)." > "$OUT_DIR/atari2600/roms/README.txt"
-printf '%s\r\n' "BM2600 saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/atari2600/states/README.txt"
+printf '%s\r\n' "BM2600Pad saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/atari2600/states/README.txt"
 
 # 7. System 6: FinalBurn Neo Arcade (BMFBNeo) -> /fbneo/{bios,roms,states,saves}
 cp "$FBNEO_DIR/bmfbneo-rpi5.img" "$OUT_DIR/bmfbneo-rpi5.img"
@@ -272,9 +272,17 @@ printf '%s\r\n' "Place FinalBurn Neo arcade ROM sets here: .zip .7z (BIOS zips g
 printf '%s\r\n' "BMFBNeo saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/fbneo/states/README.txt"
 printf '%s\r\n' "BMFBNeo arcade NVRAM, EEPROM, and high-score saves are stored here automatically." > "$OUT_DIR/fbneo/saves/README.txt"
 
-# 8. Merge licenses from all 6 projects.
-[ -d "$BM800PAD_ROOT/licenses" ] && cp -r "$BM800PAD_ROOT"/licenses/* "$OUT_DIR/licenses/"
-[ -d "$C64_ROOT/licenses" ]      && cp -r "$C64_ROOT"/licenses/*      "$OUT_DIR/licenses/"
+# 8. Merge licenses from all 6 projects (preserve upstream license READMEs).
+if [ -d "$BM800PAD_ROOT/licenses" ]
+then
+    cp -r "$BM800PAD_ROOT"/licenses/* "$OUT_DIR/licenses/"
+    [ -f "$BM800PAD_ROOT/licenses/README.txt" ] && cp "$BM800PAD_ROOT/licenses/README.txt" "$OUT_DIR/licenses/README-BM800Pad.txt"
+fi
+if [ -d "$C64_ROOT/licenses" ]
+then
+    cp -r "$C64_ROOT"/licenses/* "$OUT_DIR/licenses/"
+    [ -f "$C64_ROOT/licenses/README.txt" ] && cp "$C64_ROOT/licenses/README.txt" "$OUT_DIR/licenses/README-BMC64.txt"
+fi
 cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
 cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 
@@ -286,7 +294,7 @@ cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"   "$OUT_DIR/cmdline-bm7800.txt
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bm800pad.txt" "$OUT_DIR/cmdline-bm800pad.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"    "$OUT_DIR/cmdline-bmc64.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt" "$OUT_DIR/cmdline-bmcoleco.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600.txt"   "$OUT_DIR/cmdline-bm2600.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600pad.txt" "$OUT_DIR/cmdline-bm2600pad.txt"
 cp "$SRC_DIR/sdcard/multiboot/cmdline-bmfbneo.txt"  "$OUT_DIR/cmdline-bmfbneo.txt"
 cp "$SRC_DIR/docs/MULTIBOOT_README.txt"             "$OUT_DIR/README.txt"
 
@@ -297,7 +305,7 @@ REQUIRED=(
     "bm800pad-rpi5.img"
     "bmc64-rpi5.img"
     "bmcoleco-rpi5.img"
-    "bm2600-rpi5.img"
+    "bm2600pad-rpi5.img"
     "bmfbneo-rpi5.img"
     "bcm2712-rpi-5-b.dtb"
     "bcm2712d0-rpi-5-b.dtb"
@@ -310,7 +318,7 @@ REQUIRED=(
     "cmdline-bm800pad.txt"
     "cmdline-bmc64.txt"
     "cmdline-bmcoleco.txt"
-    "cmdline-bm2600.txt"
+    "cmdline-bm2600pad.txt"
     "cmdline-bmfbneo.txt"
     "settings.txt"
     "README.txt"
@@ -337,7 +345,21 @@ REQUIRED=(
     "fbneo/bios/README.txt"
     "fbneo/states/README.txt"
     "fbneo/saves/README.txt"
+    "LICENSE.txt"
+    "licenses/README.txt"
+    "licenses/Apache-2.0.txt"
+    "licenses/GPL-2.0.txt"
+    "licenses/ProSystem.txt"
+    "licenses/BupBoop.txt"
+    "licenses/crt-pi.txt"
+    "licenses/Linux-V3D.txt"
+    "licenses/Mesa-MIT.txt"
+    "licenses/GCC-Runtime.txt"
+    "licenses/newlib.txt"
+    "licenses/libgloss.txt"
     "licenses/Gearcoleco.txt"
+    "licenses/Blip_Buffer.txt"
+    "licenses/miniz.txt"
     "licenses/Stella.txt"
     "licenses/FBNeo.txt"
 )
@@ -360,4 +382,4 @@ then
     exit 1
 fi
 
-echo "Staged 6-system Retro Bare-Metal multi-boot SD card (Pi 5) in $OUT_DIR"
+echo "Staged RPIMultiEmu 6-system bare-metal multi-boot SD card (Pi 5) in $OUT_DIR"

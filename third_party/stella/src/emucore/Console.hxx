@@ -173,6 +173,11 @@ class Console : public Serializable
     void setProperties(const Properties& props);
 
     /**
+      Rebuilds left/right controller instances from the current properties.
+    */
+    void reloadControllers();
+
+    /**
       Query detailed information about this console.
     */
     const ConsoleInfo& about() const { return myConsoleInfo; }

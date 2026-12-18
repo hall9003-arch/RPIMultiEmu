@@ -1,9 +1,9 @@
 #
-# Retro Bare-Metal Multi-Boot SD Card for Raspberry Pi 5
-# (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600 + BMFBNeo)
+# RPIMultiEmu — Bare-Metal Multi-Boot SD Card for Raspberry Pi 5
+# (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
 #
 # Normal power-on (and selecting "Reboot" inside any emulator) loads the
-# Retro Bare-Metal Boot Menu below. Selecting an emulator writes a one-shot
+# RPIMultiEmu Boot Menu below. Selecting an emulator writes a one-shot
 # tryboot.txt and triggers a clean hardware reboot into that emulator.
 #
 # Note: HDMI video settings are kept directly in this file (not via include)

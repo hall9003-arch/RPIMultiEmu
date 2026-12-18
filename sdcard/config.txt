@@ -1,5 +1,5 @@
 #
-# BM7800 - bare metal Atari 7800 emulator for Raspberry Pi 4 and 5 (64-bit)
+# RPIMultiEmu (Standalone BM7800) - bare metal Atari 7800 emulator for Raspberry Pi 4 and 5 (64-bit)
 #
 # Raspberry Pi firmware settings. Emulator options are in cmdline.txt
 # (and overridden by bm7800.cfg when saved from the OSD menu).
@@ -23,7 +23,7 @@ framebuffer_ignore_alpha=1
 [all]
 
 # Default video mode for Pi 4 firmware: 1280x720 @ 60 Hz (NTSC).
-# BM7800's KMS display driver automatically switches exact refresh rates
+# RPIMultiEmu's KMS display driver automatically switches exact refresh rates
 # (59.92 Hz NTSC / 49.86 Hz PAL) to match each Atari 7800 cartridge.
 # On Pi 5, resolution is chosen in the OSD menu (resolution=auto|1920x1080|1280x720).
 disable_overscan=1

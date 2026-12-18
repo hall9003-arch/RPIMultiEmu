@@ -1,5 +1,5 @@
-BM7800 - Bare-Metal Atari 7800 Emulator for Raspberry Pi 4 & 5
-==============================================================
+RPIMultiEmu (Standalone BM7800) - Atari 7800 Emulator for Raspberry Pi 4 & 5
+============================================================================
 
 Quick Start
 -----------

@@ -1,8 +1,23 @@
 /*
- * platform.cpp - BM2600 Atari 2600 platform layer and main loop.
+ * platform.cpp - BM2600Pad Atari 2600 platform layer and main loop.
  *
- * BM2600 - A bare metal Atari 2600 emulator for Raspberry Pi 4 and 5
- * Powered by Stella (GPL-2.0)
+ * BM2600Pad - Bare-metal Atari 2600 emulator with GPIO joysticks & 4 paddles
+ * for Raspberry Pi 5 (Pi 5, Pi 500, Pi 500+) in RPIMultiEmu.
+ * Powered by Stella (Copyright (C) 1995-2014 Bradford W. Mott, Stephen Anthony,
+ * and the Stella Team; GPL-2.0).
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "bm2600.h"
@@ -44,12 +59,14 @@ extern "C" {
 #include <unistd.h>
 
 struct bm2600_config bm26_cfg = {
-	BM2600_PAL_STANDARD, /* palette */
-	1,                   /* tv_color (Color) */
-	1,                   /* left_diff_b (B/Beginner) */
-	1,                   /* right_diff_b (B/Beginner) */
-	0,                   /* swap_ports */
-	0                    /* state_slot */
+	BM2600_PAL_STANDARD,                    /* palette */
+	1,                                      /* tv_color (Color) */
+	1,                                      /* left_diff_b (B/Novice) */
+	1,                                      /* right_diff_b (B/Novice) */
+	0,                                      /* swap_ports */
+	0,                                      /* state_slot */
+	{BM26_GPIO_AUTO, BM26_GPIO_AUTO},       /* joy_mode[0..1] */
+	BM26_PADDLE_RANGE_1M                    /* paddle_range (1.0 MOhm) */
 };
 
 /* ---- Stella core & framebuffer state ------------------------------------ */
@@ -59,6 +76,8 @@ static StateManager st_state_mgr(&st_osystem);
 static Console     *st_console   = NULL;
 static Cartridge   *st_cartridge = NULL;
 static Settings    *st_settings  = NULL;
+static Properties   st_base_props;
+static int          st_has_base_props = 0;
 
 static uint8_t *fb_pixels = NULL;
 static int fb_pitch = 0;
@@ -134,6 +153,42 @@ static int opt_bool(const char *name, int def)
 	       strcmp(v, "true") == 0 || strcmp(v, "yes") == 0;
 }
 
+static int parse_joy_mode(const char *v)
+{
+	if (!v)
+		return BM26_GPIO_AUTO;
+	if (strcasecmp(v, "paddles") == 0)
+		return BM26_GPIO_PADDLES;
+	if (strcasecmp(v, "joystick") == 0)
+		return BM26_GPIO_JOYSTICK;
+	return BM26_GPIO_AUTO;
+}
+
+static const char *joy_mode_str(int mode)
+{
+	if (mode == BM26_GPIO_PADDLES)  return "paddles";
+	if (mode == BM26_GPIO_JOYSTICK) return "joystick";
+	return "auto";
+}
+
+static int parse_paddle_range(const char *v)
+{
+	if (!v)
+		return BM26_PADDLE_RANGE_1M;
+	if (strcasecmp(v, "wide") == 0 || strcasecmp(v, "1.4m") == 0)
+		return BM26_PADDLE_RANGE_1M4;
+	if (strcasecmp(v, "tight") == 0 || strcasecmp(v, "850k") == 0)
+		return BM26_PADDLE_RANGE_850K;
+	return BM26_PADDLE_RANGE_1M;
+}
+
+static const char *paddle_range_str(int r)
+{
+	if (r == BM26_PADDLE_RANGE_1M4)  return "wide";
+	if (r == BM26_PADDLE_RANGE_850K) return "tight";
+	return "authentic";
+}
+
 static void load_config_from_options(void)
 {
 	const char *pal = host_option("palette", "standard");
@@ -142,6 +197,9 @@ static void load_config_from_options(void)
 	bm26_cfg.left_diff_b  = opt_bool("left_diff_b", 1);
 	bm26_cfg.right_diff_b = opt_bool("right_diff_b", 1);
 	bm26_cfg.swap_ports   = opt_bool("swap_ports", 0);
+	bm26_cfg.joy_mode[0]  = parse_joy_mode(host_option("joy1_mode", "auto"));
+	bm26_cfg.joy_mode[1]  = parse_joy_mode(host_option("joy2_mode", "auto"));
+	bm26_cfg.paddle_range = parse_paddle_range(host_option("paddle_range", "authentic"));
 }
 
 int bm2600_save_config(void)
@@ -151,6 +209,9 @@ int bm2600_save_config(void)
 	host_option_set("left_diff_b", bm26_cfg.left_diff_b ? "1" : "0");
 	host_option_set("right_diff_b", bm26_cfg.right_diff_b ? "1" : "0");
 	host_option_set("swap_ports", bm26_cfg.swap_ports ? "1" : "0");
+	host_option_set("joy1_mode", joy_mode_str(bm26_cfg.joy_mode[0]));
+	host_option_set("joy2_mode", joy_mode_str(bm26_cfg.joy_mode[1]));
+	host_option_set("paddle_range", paddle_range_str(bm26_cfg.paddle_range));
 	return host_options_save();
 }
 
@@ -164,6 +225,46 @@ void bm2600_show_toast(const char *message)
 
 void bm2600_pulse_console_reset(void)  { pulse_reset_frames = 12; }
 void bm2600_pulse_console_select(void) { pulse_select_frames = 12; }
+
+static void configure_stella_paddle_defaults(void)
+{
+	if (!st_console)
+		return;
+	if (st_console->controller(Controller::Left).type() == Controller::Paddles ||
+	    st_console->controller(Controller::Right).type() == Controller::Paddles) {
+		Paddles::setDigitalSensitivity(50);
+		Paddles::setMouseSensitivity(5);
+		if (st_console->controller(Controller::Left).type() == Controller::Paddles) {
+			st_console->controller(Controller::Left).setMouseControl(
+			    Controller::Paddles, 0, Controller::Paddles, 1);
+		}
+	}
+}
+
+static void apply_port_overrides_to_props(Properties &props)
+{
+	/* When the user explicitly forces a GPIO port to Paddles, override Stella's
+	 * controller property so homebrew/unlisted paddle ROMs work seamlessly. */
+	int left_gp  = bm26_cfg.swap_ports ? 1 : 0;
+	int right_gp = bm26_cfg.swap_ports ? 0 : 1;
+	if (bm26_cfg.joy_mode[left_gp] == BM26_GPIO_PADDLES)
+		props.set(Controller_Left, "PADDLES");
+	if (bm26_cfg.joy_mode[right_gp] == BM26_GPIO_PADDLES)
+		props.set(Controller_Right, "PADDLES");
+}
+
+void bm2600_apply_controller_modes(void)
+{
+	bm2600_gpio_auto_reset(0);
+	bm2600_gpio_auto_reset(1);
+	if (!st_console || !st_has_base_props)
+		return;
+	Properties effective = st_base_props;
+	apply_port_overrides_to_props(effective);
+	st_console->setProperties(effective);
+	st_console->reloadControllers();
+	configure_stella_paddle_defaults();
+}
 
 /* ---- Palette & Video ---------------------------------------------------- */
 
@@ -276,7 +377,7 @@ static void update_sync_mode(void)
 	else
 		vsync_lock = (ratio > 0.98 && ratio < 1.02);
 
-	snprintf(msg, sizeof(msg), "BM2600: display %.2f Hz, 2600 %.2f Hz, %s",
+	snprintf(msg, sizeof(msg), "BM2600Pad: display %.2f Hz, 2600 %.2f Hz, %s",
 	         refresh_rate, target_fps, vsync_lock ? "VSync locked" : "timer paced");
 	host_log(msg);
 }
@@ -355,12 +456,12 @@ static void audio_init(void)
 
 	sound_hw_rate = host_sound_open(48000, 2, 48000 * buf_ms / 1000);
 	if (sound_hw_rate == 0) {
-		host_log("BM2600: audio unavailable, running muted");
+		host_log("BM2600Pad: audio unavailable, running muted");
 		return;
 	}
 	audio_sync_configure(&audio_sync, sound_hw_rate, host_sound_chunk_frames(), buf_ms);
 	char msg[96];
-	snprintf(msg, sizeof(msg), "BM2600 audio: %u Hz (target %u frames, chunk %u)",
+	snprintf(msg, sizeof(msg), "BM2600Pad audio: %u Hz (target %u frames, chunk %u)",
 	         sound_hw_rate, audio_sync.target_queued, audio_sync.chunk_frames);
 	host_log(msg);
 }
@@ -413,6 +514,7 @@ static void unload_console(void)
 		st_settings = NULL;
 	}
 	st_osystem.myConsole = NULL;
+	st_has_base_props = 0;
 	cached_pal = NULL;
 	cart_loaded = 0;
 }
@@ -536,6 +638,9 @@ int bm2600_load_cart(const char *path)
 	string cartMD5 = MD5(rom_data, (uint32_t)rom_size);
 	Properties props;
 	st_osystem.propSet().getMD5(cartMD5, props);
+	st_base_props = props;
+	st_has_base_props = 1;
+	apply_port_overrides_to_props(props);
 
 	string cartType = props.get(Cartridge_Type);
 	string cartId;
@@ -558,17 +663,7 @@ int bm2600_load_cart(const char *path)
 	st_osystem.myConsole = st_console;
 	st_console->initializeVideo();
 	st_console->initializeAudio();
-
-	/* Enable USB mouse control and digital sensitivity when a paddle game is loaded. */
-	if (st_console->controller(Controller::Left).type() == Controller::Paddles ||
-	    st_console->controller(Controller::Right).type() == Controller::Paddles) {
-		Paddles::setDigitalSensitivity(50);
-		Paddles::setMouseSensitivity(5);
-		if (st_console->controller(Controller::Left).type() == Controller::Paddles) {
-			st_console->controller(Controller::Left).setMouseControl(
-			    Controller::Paddles, 0, Controller::Paddles, 1);
-		}
-	}
+	configure_stella_paddle_defaults();
 
 	dc_block_reset();
 	audio_sync_reset(&audio_sync);
@@ -596,9 +691,10 @@ int bm2600_load_cart(const char *path)
 	if (!osd_view_active)
 		set_active_view(0);
 
-	char logmsg[128];
-	snprintf(logmsg, sizeof(logmsg), "Loaded 2600 ROM: %s (%s, %.2f Hz)",
-	         cart_display_name, cart_info_str, target_fps);
+	char logmsg[160];
+	snprintf(logmsg, sizeof(logmsg), "Loaded 2600 ROM: %s (%s, L=%s R=%s, %.2f Hz)",
+	         cart_display_name, cart_info_str,
+	         bm2600_cart_port_type(0), bm2600_cart_port_type(1), target_fps);
 	host_log(logmsg);
 	return 1;
 }
@@ -694,6 +790,24 @@ double bm2600_target_fps(void) { return target_fps; }
 double bm2600_display_hz(void) { return refresh_rate; }
 int bm2600_vsync_locked(void) { return vsync_lock; }
 
+const char *bm2600_cart_port_type(int port)
+{
+	if (!st_console)
+		return "None";
+	Controller::Jack jack = (port == 0) ? Controller::Left : Controller::Right;
+	switch (st_console->controller(jack).type()) {
+	case Controller::Paddles:     return "Paddles";
+	case Controller::Joystick:    return "Joystick";
+	case Controller::Driving:     return "Driving";
+	case Controller::BoosterGrip: return "Booster";
+	case Controller::Genesis:     return "Genesis";
+	case Controller::Keyboard:    return "Keypad";
+	case Controller::TrackBall22:
+	case Controller::TrackBall80: return "TrakBall";
+	default:                      return "Other";
+	}
+}
+
 /* ---- Main loop (Core 1) ------------------------------------------------- */
 
 static void copy_tia_to_fb(const uint8_t *src, int w, int h)
@@ -713,13 +827,13 @@ static void copy_tia_to_fb(const uint8_t *src, int w, int h)
 
 extern "C" void bm2600_main(void)
 {
-	host_log("BM2600 (Stella) core 1 starting");
+	host_log("BM2600Pad (Stella) core 1 starting");
 	load_config_from_options();
 	bm2600_input_init();
 	bm2600_osd_init();
 
 	if (host_video_init(BM2600_FB_WIDTH, BM2600_FB_HEIGHT, &fb_pixels, &fb_pitch) != 0) {
-		host_log("BM2600: failed to initialize video");
+		host_log("BM2600Pad: failed to initialize video");
 		for (;;)
 			host_sleep_us(100000);
 	}
@@ -744,7 +858,7 @@ extern "C" void bm2600_main(void)
 		if (bm2600_osd_is_open()) {
 			if (!osd_view_active)
 				set_active_view(1);
-			enum bm2600_nav nav = bm2600_input_poll_nav();
+			enum bm2600_nav nav = bm2600_input_poll_nav(bm2600_osd_is_test_mode());
 			if (nav != BM26_NAV_NONE)
 				bm2600_osd_handle_nav(nav);
 
@@ -823,8 +937,8 @@ extern "C" void bm2600_main(void)
 			}
 			last_game_time = frame_now;
 
-			/* Latch polled input events into RIOT (controllers, console switches,
-			 * and PA7 edge-detect) before emulating the frame. */
+			/* Latch polled input events (including direct GPIO paddles) into
+			 * RIOT before emulating the frame. */
 			st_console->riot().update();
 
 			/* Emulate one Atari 2600 frame. */

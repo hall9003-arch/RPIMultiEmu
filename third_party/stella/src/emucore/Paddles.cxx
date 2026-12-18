@@ -26,7 +26,11 @@ Paddles::Paddles(Jack jack, const Event& event, const System& system,
   : Controller(jack, event, system, Controller::Paddles),
     myMPaddleID(-1),
     myMPaddleIDX(-1),
-    myMPaddleIDY(-1)
+    myMPaddleIDY(-1),
+    myDirectSwapPaddle(swappaddle),
+    myDirectEnabled(false),
+    myDirectRes0(maximumResistance),
+    myDirectRes1(maximumResistance)
 {
   // The following logic reflects that mapping paddles to different
   // devices can be extremely complex
@@ -241,6 +245,18 @@ void Paddles::update()
   myDigitalPinState[Four]  =
     (myEvent.get(myP0FireEvent1) == 0 && myEvent.get(myP0FireEvent2) == 0);
 
+  // Direct hardware paddles (BM2600Pad RP2040-Zero UART3 ADC bridge)
+  if(myDirectEnabled)
+  {
+    myAnalogPinValue[Nine] = myDirectSwapPaddle
+        ? (myDirectRes1 >= 0 ? myDirectRes1 : maximumResistance)
+        : (myDirectRes0 >= 0 ? myDirectRes0 : maximumResistance);
+    myAnalogPinValue[Five] = myDirectSwapPaddle
+        ? (myDirectRes0 >= 0 ? myDirectRes0 : maximumResistance)
+        : (myDirectRes1 >= 0 ? myDirectRes1 : maximumResistance);
+    return;
+  }
+
   // Paddle movement is a very difficult thing to accurately emulate,
   // since it originally came from an analog device that had very
   // peculiar behaviour
@@ -431,6 +447,14 @@ void Paddles::setMouseSensitivity(int sensitivity)
   else if(sensitivity > 15) sensitivity = 15;
 
   _MOUSE_SENSITIVITY = _MOUSE_DIRECTION * sensitivity;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Paddles::setDirectResistance(int32_t resP0, int32_t resP1, bool enabled)
+{
+  myDirectRes0 = resP0;
+  myDirectRes1 = resP1;
+  myDirectEnabled = enabled;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

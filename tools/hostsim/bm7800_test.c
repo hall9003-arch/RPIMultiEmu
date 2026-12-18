@@ -39,6 +39,7 @@ unsigned host_key_modifiers(void) { return 0; }
 int host_pad_state(int pad) { (void)pad; return -1; }
 int host_pad_input(int pad, struct host_pad_input *in) { (void)pad; (void)in; return 0; }
 int host_gpio_joystick(int port) { (void)port; return 0; }
+int host_gpio_paddle(int port, int paddle) { (void)port; (void)paddle; return -1; }
 unsigned host_usb_stick(int n) { (void)n; return 0; }
 const char *host_usb_root(int n) { (void)n; return "USB:/"; }
 void host_reboot(void) {}
@@ -256,11 +257,18 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
 	assert(strstr(cfg, "last=bmcoleco") != NULL);
 
-	bm_bootmenu_parse_cfg("last=bm2600\ntimeout=3\n", &s);
-	assert(s.last_target == BM_TARGET_BM2600);
+	bm_bootmenu_parse_cfg("last=bm2600pad\ntimeout=3\n", &s);
+	assert(s.last_target == BM_TARGET_BM2600PAD);
 	assert(s.timeout_seconds == 3);
+	assert(strcmp(bm_bootmenu_target_name(BM_TARGET_BM2600PAD), "BM2600Pad") == 0);
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
-	assert(strstr(cfg, "last=bm2600") != NULL);
+	assert(strstr(cfg, "last=bm2600pad") != NULL);
+
+	/* Legacy bootmenu.cfg key migrates cleanly to BM_TARGET_BM2600PAD */
+	bm_bootmenu_parse_cfg("last=bm2600\ntimeout=3\n", &s);
+	assert(s.last_target == BM_TARGET_BM2600PAD);
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bm2600pad") != NULL);
 
 	bm_bootmenu_parse_cfg("last=bmfbneo\ntimeout=5\n", &s);
 	assert(s.last_target == BM_TARGET_BMFBNEO);
@@ -275,7 +283,7 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 5), "bm800pad-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 5), "bmc64-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600, 5), "bm2600-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600PAD, 5), "bm2600pad-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 5), "bmfbneo-rpi5.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
@@ -304,9 +312,9 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bmcoleco-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmcoleco.txt") != NULL);
 
-	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM2600, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bm2600-rpi5.img") != NULL);
-	assert(strstr(tb, "cmdline=cmdline-bm2600.txt") != NULL);
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM2600PAD, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bm2600pad-rpi5.img") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bm2600pad.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMFBNEO, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "kernel=bmfbneo-rpi5.img") != NULL);

@@ -29,7 +29,7 @@ do
     esac
 done
 
-# Reuse BM7800's pinned aarch64-none-elf toolchain (same 15.2.rel1 release as BM800Pad).
+# Reuse RPIMultiEmu's pinned aarch64-none-elf toolchain (same 15.2.rel1 release as BM800Pad).
 source "$SRC_DIR/get_gnu_toolchain.sh"
 
 if [ ! -d "$BM800PAD_SRC/.git" ]

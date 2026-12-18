@@ -121,7 +121,7 @@ do
         then
             make -f Makefile.bootmenu TARGET="bootmenu-r${board}" -j"$(nproc)"
             make -f Makefile.coleco TARGET="bmcoleco-r${board}" -j"$(nproc)"
-            make -f Makefile.a2600 TARGET="bm2600-r${board}" -j"$(nproc)"
+            make -f Makefile.a2600 TARGET="bm2600pad-r${board}" -j"$(nproc)"
             "$SRC_DIR/get_fbneo.sh"
             make -f Makefile.fbneo TARGET="bmfbneo-r${board}" -j"$(nproc)"
         fi
@@ -144,9 +144,9 @@ do
     then
         cp "$SRC_DIR/bmcoleco-r${board}.img" "$BUILD_DIR/coleco-kernels/"
     fi
-    if [ -f "$SRC_DIR/bm2600-r${board}.img" ]
+    if [ -f "$SRC_DIR/bm2600pad-r${board}.img" ]
     then
-        cp "$SRC_DIR/bm2600-r${board}.img" "$BUILD_DIR/a2600-kernels/"
+        cp "$SRC_DIR/bm2600pad-r${board}.img" "$BUILD_DIR/a2600-kernels/"
     fi
     if [ -f "$SRC_DIR/bmfbneo-r${board}.img" ]
     then

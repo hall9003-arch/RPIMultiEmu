@@ -9,7 +9,7 @@ set -euo pipefail
 SRC_DIR=$(cd "$(dirname "$0")" && pwd)
 FBNEO_COMMIT="9ca62cec02f6b9a59213bfb510ab42951c1d27a3"
 FBNEO_DIR="$SRC_DIR/third_party/fbneo"
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/bm7800/fbneo"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rpimultiemu/fbneo"
 TARBALL="$CACHE_DIR/FBNeo-${FBNEO_COMMIT}.tar.gz"
 STAMP="$FBNEO_DIR/.bmfbneo_commit"
 

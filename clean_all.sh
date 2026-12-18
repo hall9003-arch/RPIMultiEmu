@@ -1,13 +1,13 @@
 #!/bin/bash
 #
-# clean_all.sh - cleans BM7800 kernel, ProSystem objects, and circle-stdlib.
+# clean_all.sh - cleans RPIMultiEmu kernels, emulator objects, and circle-stdlib.
 #
 #   ./clean_all.sh [--keep-sdcard]
 #
 
 if [ ! -f sdcard/config.txt ]
 then
-    echo "Must be run from the BM7800 root directory." >&2
+    echo "Must be run from the RPIMultiEmu root directory." >&2
     exit 1
 fi
 
@@ -36,6 +36,7 @@ rm -f kernel*.img kernel*.elf kernel*.lst kernel*.map \
       bootmenu-*.img bootmenu-*.elf bootmenu-*.lst bootmenu-*.map \
       bmcoleco-*.img bmcoleco-*.elf bmcoleco-*.lst bmcoleco-*.map \
       bm2600-*.img bm2600-*.elf bm2600-*.lst bm2600-*.map \
+      bm2600pad-*.img bm2600pad-*.elf bm2600pad-*.lst bm2600pad-*.map \
       bmfbneo-*.img bmfbneo-*.elf bmfbneo-*.lst bmfbneo-*.map \
       src/coleco/*.o src/coleco/*.d \
       src/a2600/*.o src/a2600/*.d \

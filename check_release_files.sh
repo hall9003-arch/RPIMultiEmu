@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# check_release_files.sh - verifies staged SD card files for BM7800 (Pi 4 & Pi 5).
+# check_release_files.sh - verifies staged standalone BM7800 SD card files (Pi 4 & Pi 5).
 #
 #   ./check_release_files.sh [--release] [RELEASE_DIRECTORY]
 #
@@ -47,6 +47,10 @@ REQUIRED_FILES=(
     "licenses/libgloss.txt"
     "licenses/GCC-Runtime.txt"
     "licenses/Gearcoleco.txt"
+    "licenses/Stella.txt"
+    "licenses/FBNeo.txt"
+    "licenses/Blip_Buffer.txt"
+    "licenses/miniz.txt"
     "atari7800/roms/README.txt"
     "atari7800/states/README.txt"
     "atari7800/bios/README.txt"

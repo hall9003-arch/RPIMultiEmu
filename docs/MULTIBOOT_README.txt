@@ -1,6 +1,6 @@
-Retro Bare-Metal Multi-Boot SD Card (Pi 5)
-==========================================
-Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600) + FinalBurn Neo Arcade (BMFBNeo)
+RPIMultiEmu — Bare-Metal Multi-Boot SD Card (Pi 5)
+==================================================
+Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Arcade (BMFBNeo)
 
 Quick Start
 -----------
@@ -40,9 +40,10 @@ Per-System Subdirectory Layout
     /coleco/roms/          Cartridges: .col .cv .rom .bin .zip
     /coleco/states/        Save states (.s0 - .s9)
 
-- Atari 2600 VCS (BM2600 / Stella):
+- Atari 2600 VCS (BM2600Pad / Stella, gpio_joysticks=1 joy1_mode=auto joy2_mode=auto):
     /atari2600/roms/       Cartridges: .a26 .bin .rom .zip (no BIOS required)
     /atari2600/states/     Save states (.s0 - .s9)
+    SD:/bm2600pad.cfg      Saved settings (OSD -> Save Settings)
 
 - FinalBurn Neo Arcade (BMFBNeo / libretro FBNeo Arcade):
     /fbneo/roms/           Arcade ROM sets: .zip .7z (FBNeo set)
@@ -70,16 +71,21 @@ ColecoVision (BMColeco) Controls
 - Roller / Turbo:  USB Mouse horizontal movement -> Spinner 1
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
 
-Atari 2600 (BM2600 / Stella) Controls
--------------------------------------
+Atari 2600 (BM2600Pad / Stella) Controls
+----------------------------------------
 - OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
 - Player 1:        Arrows, Z/Ctrl/Space (Fire), X/Alt (Genesis/Booster Fire 2)
                    Gamepad: D-Pad/Stick, A/Btn0 (Fire), B/Btn1 (Fire 2 / Fire),
-                            Start (Console Reset), Select (Game Select),
-                            L / R (Left / Right Difficulty A/B), Y (Color/B&W)
+                            Start (Console Reset), Select (Game Select)
 - Console Switches: F2 (Reset), F3 (Select), F4 (Color/B&W),
                     F5 (Left Diff A/B), F6 (Right Diff A/B)
-- Paddles:         USB Mouse horizontal movement + Left Click (or Digital Stick)
+- GPIO Joysticks & 4 Paddles (BM800Pad Dual DE-9 + RP2040-Zero UART3 GPIO 9):
+                   Auto-detected per port by default (joy1_mode=auto joy2_mode=auto).
+                   Supports 2 Atari CX40 joysticks, 1 joystick + 2 paddles, or all
+                   4 Atari CX30 paddles; includes Live Controller & Paddle Test in OSD
+                   (Controllers & Paddles -> Controller & Paddle Test).
+- USB Mouse:       Horizontal movement + Left Click -> Paddle 0 (when Port 1 GPIO
+                   paddles are not active)
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
 
 FinalBurn Neo Arcade (BMFBNeo) Controls
@@ -103,7 +109,7 @@ hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
   - bm800pad-rpi5.img  (cmdline-bm800pad.txt)
   - bmc64-rpi5.img     (cmdline-bmc64.txt)
   - bmcoleco-rpi5.img  (cmdline-bmcoleco.txt)
-  - bm2600-rpi5.img    (cmdline-bm2600.txt)
+  - bm2600pad-rpi5.img (cmdline-bm2600pad.txt)
   - bmfbneo-rpi5.img   (cmdline-bmfbneo.txt)
 Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

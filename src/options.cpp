@@ -1,7 +1,7 @@
 //
 // options.cpp
 //
-// BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+// RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
 //
 // This program is free software: you can redistribute it and/or modify
@@ -169,7 +169,7 @@ bool Options::SaveSettings(void) {
   if (f_open(&file, m_SettingsPath, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
     return false;
   }
-  f_puts("# BM7800 settings, written by its OSD menu (F1 / Home).\r\n"
+  f_puts("# RPIMultiEmu emulator settings, written by the OSD menu (F1 / Home).\r\n"
          "# These win over the same options in cmdline.txt.\r\n", &file);
   for (int i = 0; i < m_nSettings; i++) {
     f_printf(&file, "%s=%s\r\n", m_SettingName[i], m_SettingValue[i]);

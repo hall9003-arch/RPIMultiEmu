@@ -1,11 +1,26 @@
 /*
- * osd.cpp - on-screen menu and ROM browser for BM2600 (Atari 2600 / Stella).
+ * osd.cpp - on-screen menu, ROM browser, and live Controller/Paddle Test for BM2600Pad.
  *
- * BM2600 - A bare metal Atari 2600 emulator for Raspberry Pi 4 and 5
+ * BM2600Pad - Bare-metal Atari 2600 emulator with GPIO joysticks & 4 paddles
+ * for Raspberry Pi 5 (Pi 5, Pi 500, Pi 500+) in RPIMultiEmu.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "osd.h"
 #include "bm2600.h"
+#include "input.h"
 #include "../host.h"
 
 #include <ctype.h>
@@ -15,6 +30,21 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+
+#ifndef BM2600PAD_VERSION
+#ifdef RPIMULTIEMU_VERSION
+#define BM2600PAD_VERSION RPIMULTIEMU_VERSION
+#else
+#define BM2600PAD_VERSION "1.0.0"
+#endif
+#endif
+#ifndef BM2600PAD_GIT
+#ifdef RPIMULTIEMU_GIT
+#define BM2600PAD_GIT RPIMULTIEMU_GIT
+#else
+#define BM2600PAD_GIT "dev"
+#endif
+#endif
 
 static const uint8_t font8x8[95][8] = {
 	{0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}, {0x18,0x3C,0x3C,0x18,0x18,0x00,0x18,0x00},
@@ -71,8 +101,10 @@ enum osd_page {
 	PAGE_MAIN = 0,
 	PAGE_BROWSER,
 	PAGE_OPTIONS,
+	PAGE_CONTROLLERS,
+	PAGE_CTRL_TEST,
 	PAGE_VIDEO,
-	PAGE_AUDIO_CTRL,
+	PAGE_AUDIO,
 	PAGE_SYSTEM
 };
 
@@ -138,6 +170,8 @@ static void scan_directory(void)
 
 	if (strcmp(browse_dir, "__VOLUMES__") == 0) {
 		add_entry("SD:/atari2600/roms", 2);
+		if (dir_exists("/roms"))
+			add_entry("SD:/roms", 2);
 		add_entry("SD:/", 2);
 		for (int i = 0; i < HOST_USB_STICKS; i++) {
 			if (host_usb_stick(i) != 0)
@@ -245,6 +279,26 @@ static void cycle_option(const char *name, const char *def,
 	host_option_set(name, vals[idx]);
 }
 
+static void format_gpio_mode_label(int port, char *out, size_t size)
+{
+	int mode = bm26_cfg.joy_mode[port];
+	if (mode == BM26_GPIO_AUTO) {
+		int is_pad = bm2600_gpio_port_paddles(port);
+		snprintf(out, size, "%s", is_pad ? "Auto (Paddles)" : "Auto (Joystick)");
+	} else if (mode == BM26_GPIO_PADDLES) {
+		snprintf(out, size, "Paddles");
+	} else {
+		snprintf(out, size, "Joystick");
+	}
+}
+
+static const char *paddle_range_label(int r)
+{
+	if (r == BM26_PADDLE_RANGE_1M4)  return "1.4M Wide";
+	if (r == BM26_PADDLE_RANGE_850K) return "850k Tight";
+	return "1.0M Authentic";
+}
+
 /* ---- Lifecycle ---------------------------------------------------------- */
 
 void bm2600_osd_init(void)
@@ -290,18 +344,21 @@ void bm2600_osd_close(void)
 	bm2600_input_flush();
 }
 
-int bm2600_osd_is_open(void) { return osd_open; }
+int bm2600_osd_is_open(void)      { return osd_open; }
+int bm2600_osd_is_test_mode(void) { return osd_open && cur_page == PAGE_CTRL_TEST; }
 
 static int page_item_count(enum osd_page page)
 {
 	switch (page) {
-	case PAGE_MAIN:       return 11;
-	case PAGE_BROWSER:    return entry_count;
-	case PAGE_OPTIONS:    return 5;
-	case PAGE_VIDEO:      return host_display_resolution_choice() ? 5 : 4;
-	case PAGE_AUDIO_CTRL: return 3;
-	case PAGE_SYSTEM:     return 3;
-	default:              return 0;
+	case PAGE_MAIN:        return 12;
+	case PAGE_BROWSER:     return entry_count;
+	case PAGE_OPTIONS:     return 4;
+	case PAGE_CONTROLLERS: return 6;
+	case PAGE_CTRL_TEST:   return 0;
+	case PAGE_VIDEO:       return host_display_resolution_choice() ? 5 : 4;
+	case PAGE_AUDIO:       return 2;
+	case PAGE_SYSTEM:      return 3;
+	default:               return 0;
 	}
 }
 
@@ -357,25 +414,29 @@ static void handle_menu_action(int dir)
 				}
 			}
 			break;
-		case 6: /* Atari 2600 Switches & Options */
+		case 6: /* Controllers & Paddles */
+			cur_page = PAGE_CONTROLLERS;
+			sel_index = 0;
+			break;
+		case 7: /* Switches & Palette */
 			cur_page = PAGE_OPTIONS;
 			sel_index = 0;
 			break;
-		case 7: /* Video & Display */
+		case 8: /* Video & Display */
 			cur_page = PAGE_VIDEO;
 			sel_index = 0;
 			break;
-		case 8: /* Audio & Controls */
-			cur_page = PAGE_AUDIO_CTRL;
+		case 9: /* Audio Settings */
+			cur_page = PAGE_AUDIO;
 			sel_index = 0;
 			break;
-		case 9: /* Save Settings */
+		case 10: /* Save Settings */
 			if (bm2600_save_config())
-				snprintf(status_banner, sizeof(status_banner), "Saved SD:/bm2600.cfg");
+				snprintf(status_banner, sizeof(status_banner), "Saved SD:/bm2600pad.cfg");
 			else
 				snprintf(status_banner, sizeof(status_banner), "Failed to save config!");
 			break;
-		case 10: /* System & Power */
+		case 11: /* System & Power */
 			cur_page = PAGE_SYSTEM;
 			sel_index = 0;
 			break;
@@ -427,6 +488,38 @@ static void handle_menu_action(int dir)
 		return;
 	}
 
+	if (cur_page == PAGE_CONTROLLERS) {
+		int step = dir ? dir : 1;
+		switch (sel_index) {
+		case 0: /* Port 1 GPIO Mode */
+			bm26_cfg.joy_mode[0] = (bm26_cfg.joy_mode[0] + step + 3) % 3;
+			bm2600_apply_controller_modes();
+			break;
+		case 1: /* Port 2 GPIO Mode */
+			bm26_cfg.joy_mode[1] = (bm26_cfg.joy_mode[1] + step + 3) % 3;
+			bm2600_apply_controller_modes();
+			break;
+		case 2: /* Paddle Sweep Range */
+			bm26_cfg.paddle_range = (bm26_cfg.paddle_range + step + 3) % 3;
+			break;
+		case 3: /* Swap P1/P2 Ports */
+			bm26_cfg.swap_ports = !bm26_cfg.swap_ports;
+			bm2600_apply_controller_modes();
+			break;
+		case 4: /* GPIO Controllers (reboot) */
+			toggle_host_bool("gpio_joysticks", 1);
+			snprintf(status_banner, sizeof(status_banner), "Save Settings + Reboot to apply");
+			break;
+		case 5: /* Controller & Paddle Test */
+			if (dir == 0) {
+				cur_page = PAGE_CTRL_TEST;
+				bm2600_input_flush();
+			}
+			break;
+		}
+		return;
+	}
+
 	if (cur_page == PAGE_OPTIONS) {
 		switch (sel_index) {
 		case 0:
@@ -442,9 +535,6 @@ static void handle_menu_action(int dir)
 			break;
 		case 3:
 			bm26_cfg.right_diff_b = !bm26_cfg.right_diff_b;
-			break;
-		case 4:
-			bm26_cfg.swap_ports = !bm26_cfg.swap_ports;
 			break;
 		}
 		return;
@@ -464,7 +554,7 @@ static void handle_menu_action(int dir)
 		return;
 	}
 
-	if (cur_page == PAGE_AUDIO_CTRL) {
+	if (cur_page == PAGE_AUDIO) {
 		static const char *const aud_vals[3] = {"auto", "hdmi", "analog"};
 		switch (sel_index) {
 		case 0:
@@ -482,10 +572,6 @@ static void handle_menu_action(int dir)
 			snprintf(status_banner, sizeof(status_banner), "Save Settings + Reboot to apply");
 			break;
 		}
-		case 2:
-			toggle_host_bool("gpio_joysticks", 0);
-			snprintf(status_banner, sizeof(status_banner), "Save Settings + Reboot to apply");
-			break;
 		}
 		return;
 	}
@@ -515,6 +601,16 @@ void bm2600_osd_handle_nav(enum bm2600_nav nav)
 {
 	if (!osd_open)
 		return;
+
+	if (cur_page == PAGE_CTRL_TEST) {
+		if (nav == BM26_NAV_BACK || nav == BM26_NAV_MENU) {
+			cur_page = PAGE_CONTROLLERS;
+			sel_index = 5;
+			bm2600_input_flush();
+		}
+		return;
+	}
+
 	if (cur_page == PAGE_BROWSER && browser_dirty)
 		scan_directory();
 
@@ -644,13 +740,28 @@ static void render_row(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh,
 {
 	if (selected)
 		fill_rect(fb, pitch, vx, vy, vw, vh, 10, y - 2, vw - 20, 12, BM26_COL_SEL_BG);
+	int has_val = (val && val[0]);
 	draw_str(fb, pitch, vx, vy, vw, vh, 14, y, label,
-	         selected ? BM26_COL_ACCENT : BM26_COL_TEXT, -1, 24);
-	if (val && val[0]) {
+	         selected ? BM26_COL_ACCENT : BM26_COL_TEXT, -1, has_val ? 22 : 36);
+	if (has_val) {
 		int len = (int)strlen(val);
-		if (len > 15) len = 15;
+		if (len > 16) len = 16;
 		draw_str(fb, pitch, vx, vy, vw, vh, vw - 14 - len * 8, y, val,
-		         selected ? BM26_COL_TEXT : BM26_COL_MUTED, -1, 15);
+		         selected ? BM26_COL_TEXT : BM26_COL_MUTED, -1, 16);
+	}
+}
+
+static void draw_pot_bar(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh,
+                         int x, int y, int w, int pot)
+{
+	fill_rect(fb, pitch, vx, vy, vw, vh, x, y, w, 7, BM26_COL_BORDER);
+	fill_rect(fb, pitch, vx, vy, vw, vh, x + 1, y + 1, w - 2, 5, BM26_COL_BG);
+	if (pot >= 0) {
+		if (pot > 228) pot = 228;
+		/* POT 0 = full CW (right), POT 228 = full CCW (left) -> invert for L..R bar */
+		int fill = ((228 - pot) * (w - 2) + 114) / 228;
+		if (fill < 2) fill = 2;
+		fill_rect(fb, pitch, vx, vy, vw, vh, x + 1, y + 1, fill, 5, BM26_COL_OK);
 	}
 }
 
@@ -662,28 +773,29 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 	char buf[64];
 
 	if (cur_page == PAGE_MAIN) {
-		render_header(fb, pitch, vx, vy, vw, vh, "BM2600  ATARI 2600 (STELLA)");
+		render_header(fb, pitch, vx, vy, vw, vh, "BM2600Pad  ATARI 2600 (STELLA)");
 		snprintf(buf, sizeof(buf), "Cart: %s", bm2600_cart_name());
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 27, buf, BM26_COL_MUTED, -1, 37);
 
 		char sslot[16];
 		snprintf(sslot, sizeof(sslot), "< Slot %d >", bm26_cfg.state_slot);
-		const char *items[11] = {
+		const char *items[12] = {
 			"Resume Game",
 			"Browse Games (/atari2600/roms)",
 			"Console Reset (Start Game)",
 			"Console Select (Game Mode)",
 			"Save State",
 			"Load State",
+			"Controllers & Paddles",
 			"Switches & Palette",
 			"Video & Display",
-			"Audio & Controls",
+			"Audio Settings",
 			"Save Settings",
 			"System / Reboot / Power Off"
 		};
-		for (int i = 0; i < 11; i++) {
+		for (int i = 0; i < 12; i++) {
 			const char *val = (i == 4 || i == 5) ? sslot : "";
-			render_row(fb, pitch, vx, vy, vw, vh, 42 + i * 14, sel_index == i, items[i], val);
+			render_row(fb, pitch, vx, vy, vw, vh, 40 + i * 13, sel_index == i, items[i], val);
 		}
 		render_footer(fb, pitch, vx, vy, vw, vh, "Enter/A: Select   F1/Esc: Resume");
 		return;
@@ -721,6 +833,83 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		return;
 	}
 
+	if (cur_page == PAGE_CONTROLLERS) {
+		char m1[24], m2[24];
+		format_gpio_mode_label(0, m1, sizeof(m1));
+		format_gpio_mode_label(1, m2, sizeof(m2));
+		render_header(fb, pitch, vx, vy, vw, vh, "CONTROLLERS & GPIO PADDLES");
+		int y = 36;
+		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "Port 1 GPIO Mode", m1);
+		render_row(fb, pitch, vx, vy, vw, vh, y + 15, sel_index == 1, "Port 2 GPIO Mode", m2);
+		render_row(fb, pitch, vx, vy, vw, vh, y + 30, sel_index == 2, "Paddle Sweep Range", paddle_range_label(bm26_cfg.paddle_range));
+		render_row(fb, pitch, vx, vy, vw, vh, y + 45, sel_index == 3, "Swap P1/P2 Ports", bm26_cfg.swap_ports ? "On" : "Off");
+		render_row(fb, pitch, vx, vy, vw, vh, y + 60, sel_index == 4, "GPIO Controllers*", option_bool("gpio_joysticks", 1) ? "On" : "Off");
+		render_row(fb, pitch, vx, vy, vw, vh, y + 75, sel_index == 5, "Controller & Paddle Test", ">");
+
+		snprintf(buf, sizeof(buf), "Cart Jacks: L=%s  R=%s",
+		         bm2600_cart_port_type(0), bm2600_cart_port_type(1));
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 134, buf, BM26_COL_ACCENT, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 148, "DE-9 J1/J2: Auto switches Joy/Paddles", BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 160, "RP2040-Zero UART3 (GPIO 9, 921600)", BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 172, "Pad: Start=Reset Sel=Select Sel+St=OSD", BM26_COL_MUTED, -1, 37);
+		render_footer(fb, pitch, vx, vy, vw, vh, "Left/Right: Change  *Needs Reboot");
+		return;
+	}
+
+	if (cur_page == PAGE_CTRL_TEST) {
+		render_header(fb, pitch, vx, vy, vw, vh, "LIVE CONTROLLER & PADDLE TEST");
+
+		for (int port = 0; port < 2; port++) {
+			int base_y = 32 + port * 74;
+			int gpio = host_gpio_joystick(port);
+			int p0 = host_gpio_paddle(port, 0);
+			int p1 = host_gpio_paddle(port, 1);
+			int is_pad = bm2600_gpio_port_paddles(port);
+			char mode_lbl[24];
+			format_gpio_mode_label(port, mode_lbl, sizeof(mode_lbl));
+
+			snprintf(buf, sizeof(buf), "DE-9 Port %d (J%d): %s", port + 1, port + 1, mode_lbl);
+			draw_str(fb, pitch, vx, vy, vw, vh, 12, base_y, buf,
+			         is_pad ? BM26_COL_OK : BM26_COL_ACCENT, -1, 37);
+
+			snprintf(buf, sizeof(buf), "Joy: %s %s %s %s %s",
+			         (gpio & HOST_JOY_UP)    ? "UP" : "--",
+			         (gpio & HOST_JOY_DOWN)  ? "DN" : "--",
+			         (gpio & HOST_JOY_LEFT)  ? "LT" : "--",
+			         (gpio & HOST_JOY_RIGHT) ? "RT" : "--",
+			         (gpio & HOST_JOY_FIRE)  ? "FIRE" : "----");
+			draw_str(fb, pitch, vx, vy, vw, vh, 14, base_y + 13, buf, BM26_COL_TEXT, -1, 36);
+
+			char s0[16], s1[16];
+			if (p0 >= 0) snprintf(s0, sizeof(s0), "%3d", p0 > 228 ? 228 : p0); else strcpy(s0, "---");
+			if (p1 >= 0) snprintf(s1, sizeof(s1), "%3d", p1 > 228 ? 228 : p1); else strcpy(s1, "---");
+
+			snprintf(buf, sizeof(buf), "POT%d:%s BtnA:%s",
+			         port * 2, s0, (gpio & HOST_JOY_LEFT) ? "ON " : "off");
+			draw_str(fb, pitch, vx, vy, vw, vh, 14, base_y + 27, buf, BM26_COL_MUTED, -1, 20);
+			draw_pot_bar(fb, pitch, vx, vy, vw, vh, 174, base_y + 27, 130, p0);
+
+			snprintf(buf, sizeof(buf), "POT%d:%s BtnB:%s",
+			         port * 2 + 1, s1, (gpio & HOST_JOY_RIGHT) ? "ON " : "off");
+			draw_str(fb, pitch, vx, vy, vw, vh, 14, base_y + 41, buf, BM26_COL_MUTED, -1, 20);
+			draw_pot_bar(fb, pitch, vx, vy, vw, vh, 174, base_y + 41, 130, p1);
+		}
+
+		int pad0 = host_pad_state(0);
+		int pad1 = host_pad_state(1);
+		snprintf(buf, sizeof(buf), "USB Pads: P1=%s  P2=%s",
+		         pad0 >= 0 ? "Connected" : "None",
+		         pad1 >= 0 ? "Connected" : "None");
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 184, buf, BM26_COL_MUTED, -1, 37);
+		snprintf(buf, sizeof(buf), "UART3 Bridge: %s",
+		         (bm2600_gpio_paddle_present(0) || bm2600_gpio_paddle_present(1))
+		         ? "Paddles Detected" : "Idle / No Paddles");
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 198, buf, BM26_COL_TEXT, -1, 37);
+
+		render_footer(fb, pitch, vx, vy, vw, vh, "Esc / Bksp / Pad B: Back");
+		return;
+	}
+
 	if (cur_page == PAGE_OPTIONS) {
 		render_header(fb, pitch, vx, vy, vw, vh, "ATARI 2600 SWITCHES & PALETTE");
 		int y = 38;
@@ -728,15 +917,18 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "TV Type (F4)", bm26_cfg.tv_color ? "Color" : "B&W");
 		render_row(fb, pitch, vx, vy, vw, vh, y + 32, sel_index == 2, "Left Diff (F5)", bm26_cfg.left_diff_b ? "B (Novice)" : "A (Pro)");
 		render_row(fb, pitch, vx, vy, vw, vh, y + 48, sel_index == 3, "Right Diff (F6)", bm26_cfg.right_diff_b ? "B (Novice)" : "A (Pro)");
-		render_row(fb, pitch, vx, vy, vw, vh, y + 64, sel_index == 4, "Swap P1/P2 Ports", bm26_cfg.swap_ports ? "On" : "Off");
-		if (bm2600_is_cart_loaded())
-			draw_str(fb, pitch, vx, vy, vw, vh, 12, 138, bm2600_cart_info(), BM26_COL_MUTED, -1, 37);
+		if (bm2600_is_cart_loaded()) {
+			draw_str(fb, pitch, vx, vy, vw, vh, 12, 124, bm2600_cart_info(), BM26_COL_MUTED, -1, 37);
+			snprintf(buf, sizeof(buf), "Controllers: L=%s  R=%s",
+			         bm2600_cart_port_type(0), bm2600_cart_port_type(1));
+			draw_str(fb, pitch, vx, vy, vw, vh, 12, 140, buf, BM26_COL_ACCENT, -1, 37);
+		}
 		render_footer(fb, pitch, vx, vy, vw, vh, "Left/Right/Enter: Change  B: Back");
 		return;
 	}
 
 	if (cur_page == PAGE_VIDEO) {
-		render_header(fb, pitch, vx, vy, vw, vh, "VIDEO & DISPLAY");
+		render_header(fb, pitch, vx, vy, vw, vh, "VIDEO & DISPLAY (PI 5)");
 		int y = 38;
 		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "CRT Shader*", option_bool("crt_shader", 0) ? "On" : "Off");
 		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Smooth Scaling*", option_bool("smooth", 0) ? "On" : "Off");
@@ -752,17 +944,16 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		return;
 	}
 
-	if (cur_page == PAGE_AUDIO_CTRL) {
+	if (cur_page == PAGE_AUDIO) {
 		char vbuf[16];
 		snprintf(vbuf, sizeof(vbuf), "%d%%", host_option_int("volume", 100));
-		render_header(fb, pitch, vx, vy, vw, vh, "AUDIO & CONTROLS");
+		render_header(fb, pitch, vx, vy, vw, vh, "AUDIO SETTINGS");
 		int y = 38;
 		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "Audio Output*", host_option("audio_out", "auto"));
 		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Volume*", vbuf);
-		render_row(fb, pitch, vx, vy, vw, vh, y + 32, sel_index == 2, "GPIO Joysticks*", option_bool("gpio_joysticks", 0) ? "On" : "Off");
-		draw_str(fb, pitch, vx, vy, vw, vh, 12, 114, "Pad: A/B=Fire Start=Reset Sel=Select", BM26_COL_MUTED, -1, 37);
-		draw_str(fb, pitch, vx, vy, vw, vh, 12, 128, "Select+Start: Menu  Sel+R/L: Save/Ld", BM26_COL_MUTED, -1, 37);
-		draw_str(fb, pitch, vx, vy, vw, vh, 12, 142, "Mouse: Paddles  F2=Reset F3=Select", BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 108, "HDMI Audio: 48 kHz DRC synced to TIA", BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 124, "Keys: F2=Reset F3=Select F4=Color", BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 138, "      F5/F6=Diff F7/F8=Save/Load", BM26_COL_MUTED, -1, 37);
 		render_footer(fb, pitch, vx, vy, vw, vh, "Left/Right: Change  *Needs Reboot");
 		return;
 	}
@@ -775,12 +966,13 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		render_header(fb, pitch, vx, vy, vw, vh, "SYSTEM & ABOUT");
 		int y = 38;
 		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "Logging", log_names[dst]);
-		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Reboot to Boot Menu", "");
-		render_row(fb, pitch, vx, vy, vw, vh, y + 32, sel_index == 2, "Shut Down Raspberry Pi", "");
+		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Reboot (Boot Menu)", "");
+		render_row(fb, pitch, vx, vy, vw, vh, y + 32, sel_index == 2, "Shut Down Raspberry Pi 5", "");
 
-		draw_str(fb, pitch, vx, vy, vw, vh, 12, 118, "BM2600 v" BM7800_VERSION " (" BM7800_GIT ")", BM26_COL_ACCENT, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 118, "BM2600Pad v" BM2600PAD_VERSION " (" BM2600PAD_GIT ")", BM26_COL_ACCENT, -1, 37);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 132, "Atari 2600 VCS (Stella Core, GPL-2)", BM26_COL_MUTED, -1, 37);
-		draw_str(fb, pitch, vx, vy, vw, vh, 12, 146, host_model_name(), BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 146, "BM800Pad Dual DE-9 + RP2040 Paddles", BM26_COL_MUTED, -1, 37);
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 160, host_model_name(), BM26_COL_MUTED, -1, 37);
 		render_footer(fb, pitch, vx, vy, vw, vh, "Enter/A: Confirm   B/Esc: Back");
 	}
 }
@@ -788,14 +980,13 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 void bm2600_osd_draw_toast(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh,
                            const char *msg)
 {
-	if (!msg || !msg[0])
+	if (!msg || msg[0] == '\0')
 		return;
 	int len = (int)strlen(msg);
 	if (len > 34) len = 34;
 	int box_w = len * 8 + 12;
-	int bx = (vw - box_w) / 2;
-	int by = vh - 20;
-	/* Use TIA palette indices 0x00 (black) and 0x0E (white) so game colors stay intact. */
-	fill_rect(fb, pitch, vx, vy, vw, vh, bx, by, box_w, 14, 0x00);
-	draw_str(fb, pitch, vx, vy, vw, vh, bx + 6, by + 3, msg, 0x0E, -1, len);
+	int box_x = (vw - box_w) / 2;
+	int box_y = vh - 22;
+	fill_rect(fb, pitch, vx, vy, vw, vh, box_x, box_y, box_w, 14, BM26_COL_HEADER);
+	draw_str(fb, pitch, vx, vy, vw, vh, box_x + 6, box_y + 3, msg, BM26_COL_TEXT, -1, len);
 }

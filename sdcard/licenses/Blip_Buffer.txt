@@ -1,0 +1,23 @@
+Blip_Buffer / Sms_Snd_Emu (used by Gearcoleco / BMColeco audio synthesis)
+=========================================================================
+
+Blip_Buffer 0.4.1 / Sms_Snd_Emu 0.1.4 (http://www.slack.net/~ant/)
+
+Copyright (C) 2003-2007 Shay Green.
+
+This module is free software; you can redistribute it and/or modify it under
+the terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option)
+any later version.
+
+This module is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more
+details.
+
+You should have received a copy of the GNU Lesser General Public License along
+with this module; if not, write to the Free Software Foundation, Inc.,
+51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
+Under LGPL v2.1 Section 3, this module may also be redistributed under the
+terms of the GNU General Public License (see /LICENSE.txt and GPL-2.0.txt).

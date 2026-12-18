@@ -2,7 +2,23 @@
  * bmfbneo.h - BMFBNeo bare-metal FinalBurn Neo (Arcade) definitions.
  *
  * BMFBNeo - A bare metal FinalBurn Neo arcade emulator for Raspberry Pi 4 & 5
- * Part of the BM7800 Retro Multi-Boot project.
+ * Part of the RPIMultiEmu project.
+ *
+ * This port layer is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Note: The FinalBurn Neo core itself is subject to its own non-commercial
+ * license (see sdcard/licenses/FBNeo.txt).
  */
 
 #ifndef BMFBNEO_H_

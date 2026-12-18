@@ -1,7 +1,7 @@
 //
 // logging.h
 //
-// BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+// RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
 //
 // This program is free software: you can redistribute it and/or modify
@@ -18,11 +18,11 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 // Where the log (Circle's logger and stdio) goes: the serial port (UART),
-// the serial port and /bm7800.log on the SD card (file), or nowhere.
+// the serial port and EMU_LOG_FILE on the SD card (file), or nowhere.
 //
 
-#ifndef BM7800_LOGGING_H_
-#define BM7800_LOGGING_H_
+#ifndef RPIMULTIEMU_LOGGING_H_
+#define RPIMULTIEMU_LOGGING_H_
 
 #include <circle/device.h>
 #include <circle/spinlock.h>

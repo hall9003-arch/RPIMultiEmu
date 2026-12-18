@@ -1,7 +1,7 @@
 /*
  * bootmenu_config.h - tryboot.txt generator and bootmenu.cfg persistence.
  *
- * Retro Bare-Metal Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600 + BMFBNeo)
+ * RPIMultiEmu Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
  * for Raspberry Pi 5
  *
  * This program is free software: you can redistribute it and/or modify
@@ -32,7 +32,7 @@ enum bm_boot_target {
 	BM_TARGET_BM800PAD = 1,
 	BM_TARGET_BMC64    = 2,
 	BM_TARGET_BMCOLECO = 3,
-	BM_TARGET_BM2600   = 4,
+	BM_TARGET_BM2600PAD = 4,
 	BM_TARGET_BMFBNEO  = 5,
 	BM_TARGET_COUNT    = 6
 };

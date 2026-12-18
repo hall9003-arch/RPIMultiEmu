@@ -1,7 +1,7 @@
 //
 // logging.cpp
 //
-// BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+// RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
 //
 // This program is free software: you can redistribute it and/or modify

@@ -25,5 +25,5 @@ How It Works:
   card image. Drop your legally obtained ROMs into /C64/bios/ — either using
   BMC64's exact names (kernal, basic, chargen, d1541II) OR standard VICE 3.x
   filenames (kernal-901227-03.bin, basic-901226-01.bin, chargen-901225-01.bin,
-  dos1541ii-251968-03.bin). The Retro Bare-Metal Boot Menu automatically syncs
+  dos1541ii-251968-03.bin). The RPIMultiEmu Boot Menu automatically syncs
   and normalizes them from /C64/bios/ into /C64/ before launching BMC64.

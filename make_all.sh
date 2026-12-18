@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs) and BM7800
-# for Raspberry Pi 4 or Raspberry Pi 5 (64-bit).
+# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs) and RPIMultiEmu
+# kernels for Raspberry Pi 4 or Raspberry Pi 5 (64-bit).
 #
 #   ./make_all.sh [pi4|pi5] [--skip-patches]
 #
@@ -31,12 +31,12 @@ RASPI=${BOARD#pi}
 
 case "$RASPI" in
     4) KERNEL=kernel8-rpi4.img ;;
-    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600-rpi5; FBNEO=bmfbneo-rpi5 ;;
+    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEO=bmfbneo-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
 then
-    echo "Must be run from the BM7800 root directory." >&2
+    echo "Must be run from the RPIMultiEmu root directory." >&2
     exit 1
 fi
 
@@ -135,7 +135,7 @@ then
     make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
 
     echo "=============================================================="
-    echo "BUILD BM2600 (${A2600}.img)"
+    echo "BUILD BM2600Pad (${A2600}.img)"
     echo "=============================================================="
     rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
     make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"

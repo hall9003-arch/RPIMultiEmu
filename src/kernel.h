@@ -14,19 +14,19 @@
 // limitations under the License.
 //
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
-// and BMC64. Adapted for BM7800 (Raspberry Pi 4 and 5 only).
+// and BMC64. Adapted for RPIMultiEmu (Raspberry Pi 4 and 5 only).
 //
-// The Circle kernel for BM7800: brings up the Raspberry Pi 4 or 5 hardware,
-// runs the Atari 7800 emulator on core 1, uses cores 2 and 3 as ARM scaler/CRT
+// The Circle kernel for RPIMultiEmu: brings up the Raspberry Pi 4 or 5 hardware,
+// runs the active emulator core on core 1, uses cores 2 and 3 as ARM scaler/CRT
 // workers when GPU fallback is active, and services USB and board polling on
 // core 0.
 //
 
-#ifndef BM7800_KERNEL_H_
-#define BM7800_KERNEL_H_
+#ifndef RPIMULTIEMU_KERNEL_H_
+#define RPIMULTIEMU_KERNEL_H_
 
 #if !defined(RASPPI) || RASPPI < 4
-#error "BM7800 supports Raspberry Pi 4 and Raspberry Pi 5 only."
+#error "RPIMultiEmu supports Raspberry Pi 4 and Raspberry Pi 5 only."
 #endif
 
 #include <SDCard/emmc.h>
@@ -114,6 +114,7 @@ public:
     return n >= 0 && n < HOST_USB_STICKS ? m_USBStick[n] : 0;
   }
   int GpioJoystick(int port);
+  int GpioPaddle(int port, int paddle);
   double Time(void);
   void Reboot(void);
   void PowerOff(void);
@@ -145,6 +146,11 @@ private:
   void SetupUSBMice(void);
   void SetupUSBSticks(void);
   void SetupGPIOJoysticks(void);
+#if RASPPI >= 5
+  void SetupGPIOPaddles(void);
+  void PollGPIOPaddles(void);
+  void FeedGPIOPaddleBytes(const uint8_t *data, unsigned length);
+#endif
   void PushKeyEvent(int usage, int pressed);
   void UpdateMergedKeys(void);
 
@@ -158,6 +164,11 @@ private:
   CExceptionHandler mExceptionHandler;
   CInterruptSystem mInterrupt;
   CSerialDevice mSerial;
+#if RASPPI >= 5
+  // UART3 (GPIO 8 TX / GPIO 9 RX, Circle device 3) for 921,600 baud binary
+  // 4-paddle frames from the Waveshare RP2040-Zero ADC bridge.
+  CSerialDevice mPaddleSerial;
+#endif
   CLogDevice mLog;
   CTimer mTimer;
   CLogger mLogger;
@@ -225,6 +236,17 @@ private:
   // 2-button Atari 7800 ProLine GPIO joysticks (Up, Down, Left, Right, Fire1, Fire2)
   bool m_bGPIOJoysticks;
   CGPIOPin *m_pJoyPins[2][6];
+
+#if RASPPI >= 5
+  // RP2040-Zero UART3 4-paddle bridge state (identical protocol to BM800Pad/BM2600Pad).
+  bool m_bGPIOPaddles;
+  unsigned m_PaddleParseState;
+  uint8_t m_PaddleFrame[4];
+  unsigned m_GpioPaddlesLastTicks;
+  // Atomic snapshot written on core 0 and read on core 1:
+  // bit 32 = valid packet received, bytes 0..3 = POT0..POT3 (0..228 or 0xFF).
+  uint64_t m_GpioPaddlesPacked;
+#endif
 
   CSpinLock m_Lock;
 

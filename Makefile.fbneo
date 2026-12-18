@@ -23,8 +23,8 @@ ifeq ($(filter 4 5,$(RASPPI)),)
 $(error BMFBNeo supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
 endif
 
-BM7800_VERSION ?= $(shell sh tools/version.sh --semver)
-BM7800_GIT     ?= $(shell sh tools/version.sh --git)
+RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
+RPIMULTIEMU_GIT     ?= $(shell sh tools/version.sh --git)
 
 ifeq ($(RASPPI),4)
 TARGET ?= bmfbneo-rpi4
@@ -61,8 +61,8 @@ INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
 
 LDFLAGS += --wrap=stat --gc-sections
 
-EMU_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
-              -DBM7800_GIT=\"$(BM7800_GIT)\" \
+EMU_DEFINES = -DRPIMULTIEMU_VERSION=\"$(RPIMULTIEMU_VERSION)\" \
+              -DRPIMULTIEMU_GIT=\"$(RPIMULTIEMU_GIT)\" \
               -DEMU_NAME=\"BMFBNeo\" \
               -DEMU_TAG=\"bmfbneo\" \
               -DEMU_CORE_LABEL=\"FBNeo\" \

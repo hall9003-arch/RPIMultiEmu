@@ -1,4 +1,4 @@
-# BM7800 User Guide
+# RPIMultiEmu / BM7800 User Guide
 
 ## Controls
 
@@ -51,6 +51,10 @@ This extends BMC64/BMA800XL "GPIO Config 1" by adding a 6th pin per port for the
 | Common Ground | Any GND pin (e.g. Pin 9, 14, 34, 39) | Any GND pin |
 
 *(Note: original Atari 7800 ProLine joysticks use 620 Ω resistors on pins 5 & 9 for dual-button sensing on real 7800 analog inputs. When wiring directly to Pi GPIO digital inputs, use a standard active-low dual-button harness such as a modified ProLine, Sega Master System/Mega Drive pad adapter, or arcade stick with independent Button 1 & Button 2 switches to GND.)*
+
+### Atari 2600 (`BM2600Pad`) & Atari 800XL (`BM800Pad`) 4-Paddle Support (Pi 5)
+
+Both `BM2600Pad` (`cmdline-bm2600pad.txt`, `SD:/bm2600pad.cfg`) and `BM800Pad` (`cmdline-bm800pad.txt`) share the same **Dual DE-9 GPIO + Waveshare RP2040-Zero UART3 (`GPIO 9 / RXD3`, Pin 21, 921,600 baud)** hardware for 2 Atari joysticks and up to **4 Atari CX30 paddles** with per-port hot-plug auto-detection (`gpio_joysticks=1 joy1_mode=auto joy2_mode=auto`). See [docs/PADDLE_INTEGRATION.md](PADDLE_INTEGRATION.md) for the full pinout, protocol, and sweep-range (`paddle_range=authentic|wide|tight`) details.
 
 ## Configuration Options (`cmdline.txt` & `bm7800.cfg`)
 

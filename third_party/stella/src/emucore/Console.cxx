@@ -360,6 +360,14 @@ void Console::setProperties(const Properties& props)
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void Console::reloadControllers()
+{
+  setControllers(myProperties.get(Cartridge_MD5));
+  myConsoleInfo.Control0 = myControllers[0]->about();
+  myConsoleInfo.Control1 = myControllers[1]->about();
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::initializeVideo()
 {
   setColorLossPalette();

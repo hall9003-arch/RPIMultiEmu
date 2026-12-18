@@ -853,7 +853,7 @@ void bmcoleco_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 	}
 
 	if (cur_page == PAGE_MAIN) {
-		snprintf(buf, sizeof(buf), "BMCOLECO %s - COLECOVISION", BM7800_VERSION);
+		snprintf(buf, sizeof(buf), "BMCOLECO %s - COLECOVISION", RPIMULTIEMU_VERSION);
 		render_header(fb, pitch, vx, vy, vw, vh, buf);
 
 		if (bmcoleco_is_cart_loaded()) {
@@ -937,7 +937,7 @@ void bmcoleco_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "Logging", log_names[dst]);
 		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Save Settings to SD", NULL);
 
-		snprintf(buf, sizeof(buf), "BMColeco %s (%s)", BM7800_VERSION, BM7800_GIT);
+		snprintf(buf, sizeof(buf), "BMColeco %s (%s)", RPIMULTIEMU_VERSION, RPIMULTIEMU_GIT);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 86, buf, BMC_COL_ACCENT, -1, 38);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 102, "Core: Gearcoleco (GPLv3)", BMC_COL_MUTED, -1, 38);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 118, "BIOS: SD:/coleco/bios/coleco.rom",

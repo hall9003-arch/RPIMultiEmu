@@ -1,6 +1,6 @@
-# Building BM7800
+# Building RPIMultiEmu
 
-BM7800 compiles on Linux (Ubuntu 22.04/24.04, Debian, or Windows WSL2 Ubuntu) using the 64-bit Arm GNU Toolchain (`aarch64-none-elf`), or automatically via GitHub Actions.
+RPIMultiEmu compiles on Linux (Ubuntu 22.04/24.04, Debian, or Windows WSL2 Ubuntu) using the 64-bit Arm GNU Toolchain (`aarch64-none-elf`), or automatically via GitHub Actions.
 
 ## Prerequisites (Linux / WSL2)
 
@@ -11,7 +11,7 @@ sudo apt-get install -y build-essential texinfo git curl wget xz-utils
 sudo apt-get install -y imagemagick python3-pil
 ```
 
-`get_gnu_toolchain.sh` automatically downloads and caches the pinned `aarch64-none-elf` Arm GNU Toolchain (`15.2.rel1`) into `~/.cache/bm7800/toolchains/`. To use an already-installed `aarch64-none-elf-gcc` on `PATH`, set `BM7800_ALLOW_ANY_TOOLCHAIN=1`.
+`get_gnu_toolchain.sh` automatically downloads and caches the pinned `aarch64-none-elf` Arm GNU Toolchain (`15.2.rel1`) into `~/.cache/rpimultiemu/toolchains/`. To use an already-installed `aarch64-none-elf-gcc` on `PATH`, set `RPIMULTIEMU_ALLOW_ANY_TOOLCHAIN=1`.
 
 ## Building a Bootable SD Card
 
@@ -56,7 +56,7 @@ tools/pi4scaler/run_tests.sh
 ## Building the Pi 5 6-System Multi-Boot SD Card
 
 ```bash
-# Builds Pi 5 kernels (BM7800, Boot Menu, BMColeco, BM2600, BMFBNeo),
+# Builds Pi 5 kernels (BM7800, Boot Menu, BMColeco, BM2600Pad, BMFBNeo),
 # builds BM800Pad from hall9003-arch/BM800Pad (experiment branch), fetches BMC64,
 # and stages build/sdcard-multiboot/
 ./build_multiboot_sdcard.sh
@@ -73,4 +73,4 @@ tools/pi4scaler/run_tests.sh
 
 Push this repository to GitHub. The workflow in `.github/workflows/build.yml` runs all PC tests, builds standalone BM7800 for `pi4` & `pi5`, builds `BM800Pad` (`experiment` branch) for `pi5`, verifies the standalone SD card layout, and publishes two downloadable artifacts:
 - **`bm7800-sdcard-pi4-pi5`** — Standalone BM7800 for Raspberry Pi 4 and Pi 5
-- **`bm-retro-multiboot-pi5`** — 6-system Retro Multi-Boot SD card for Raspberry Pi 5 (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600 + BMFBNeo)
+- **`rpimultiemu-pi5`** — RPIMultiEmu 6-system Bare-Metal Multi-Boot SD card for Raspberry Pi 5 (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)

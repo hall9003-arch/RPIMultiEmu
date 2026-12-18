@@ -14,7 +14,7 @@
 // limitations under the License.
 //
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
-// and BMC64. Adapted for BM7800 (Raspberry Pi 4 and 5 only, lean offline build).
+// and BMC64. Adapted for RPIMultiEmu (Raspberry Pi 4 and 5 only, lean offline build).
 //
 
 #include "kernel.h"
@@ -51,7 +51,7 @@
 #endif
 
 extern "C" {
-// Emulator entry point on core 1 (bm7800_main or bmcoleco_main).
+// Emulator entry point on core 1 (bm7800_main, bmcoleco_main, bm2600_main, or bmfbneo_main).
 void EMU_ENTRY_FN(void);
 }
 
@@ -119,8 +119,10 @@ CKernel::CKernel(void)
     :
 #if RASPPI >= 5
       // Circle's default on Pi 5 is the 3-pin debug connector, which Pi 500
-      // lacks; device 0 is GPIO14/15, matching Pi 4.
+      // lacks; device 0 is GPIO14/15, matching Pi 4. Device 3 is UART3
+      // (GPIO 8 TX / GPIO 9 RX) for the RP2040-Zero 4-paddle ADC bridge.
       mSerial(0, FALSE, 0),
+      mPaddleSerial(&mInterrupt, FALSE, 3),
 #endif
       mLog(&mSerial), mTimer(&mInterrupt), mLogger(mKernelOptions.GetLogLevel(), &mTimer),
       mGPIOManager(&mInterrupt),
@@ -129,7 +131,12 @@ CKernel::CKernel(void)
       mEmulatorCore(CMemorySystem::Get()),
       m_MergedModifiers(0),
       m_KeyQueueHead(0), m_KeyQueueTail(0), m_USBSticks(0),
-      m_bGPIOJoysticks(false) {
+      m_bGPIOJoysticks(false)
+#if RASPPI >= 5
+      , m_bGPIOPaddles(false), m_PaddleParseState(0),
+      m_GpioPaddlesLastTicks(0), m_GpioPaddlesPacked(0)
+#endif
+      {
   s_pThis = this;
   for (unsigned i = 0; i < HOST_USB_STICKS; i++) {
     m_pUSBStick[i] = 0;
@@ -158,6 +165,9 @@ CKernel::CKernel(void)
     m_MouseButtons[i] = 0;
   }
   memset(m_pJoyPins, 0, sizeof m_pJoyPins);
+#if RASPPI >= 5
+  memset(m_PaddleFrame, 0, sizeof m_PaddleFrame);
+#endif
 }
 
 CKernel::~CKernel(void) {}
@@ -173,7 +183,7 @@ bool CKernel::Initialize(void) {
     return false;
   }
   mLogger.RegisterPanicHandler(PanicHandler);
-  mLogger.Write(FromKernel, LogNotice, EMU_NAME " " BM7800_VERSION " (" BM7800_GIT
+  mLogger.Write(FromKernel, LogNotice, EMU_NAME " " RPIMULTIEMU_VERSION " (" RPIMULTIEMU_GIT
                 ", " EMU_CORE_LABEL ")");
   if (mCPUThrottle.IsDynamic()) {
     mLogger.Write(FromKernel, LogNotice, "ARM clock %u MHz (maximum %u MHz)",
@@ -262,6 +272,9 @@ bool CKernel::Initialize(void) {
 
   if (mOptions.GetBool("gpio_joysticks", false)) {
     SetupGPIOJoysticks();
+#if RASPPI >= 5
+    SetupGPIOPaddles();
+#endif
   }
 
   bool ok = mEmulatorCore.Initialize();
@@ -312,6 +325,9 @@ TShutdownMode CKernel::Run(void) {
   bool stalled = false;
   for (;;) {
     UpdateUSBPlugAndPlay();
+#if RASPPI >= 5
+    PollGPIOPaddles();
+#endif
 
     unsigned beat = s_Core1Beat;
     unsigned now = CTimer::GetClockTicks();
@@ -864,6 +880,108 @@ int CKernel::GpioJoystick(int port) {
 }
 
 //
+// GPIO paddles (RP2040-Zero ADC bridge on UART3, GPIO8 TX / GPIO9 RX, 921600 baud)
+//
+// Binary frame format (6 bytes, 1000 Hz, identical to BM800Pad / BM2600Pad):
+//   [0xAA, 0x55, POT0, POT1, POT2, POT3]
+//     POT0, POT1 -> GPIO port 1 paddles A & B (0..228, or 0xFF when absent)
+//     POT2, POT3 -> GPIO port 2 paddles A & B (0..228, or 0xFF when absent)
+//
+
+#if RASPPI >= 5
+void CKernel::SetupGPIOPaddles(void) {
+  if (!mPaddleSerial.Initialize(921600)) {
+    mLogger.Write(FromKernel, LogWarning,
+                  "Cannot initialize UART3 for GPIO paddles");
+    return;
+  }
+  mPaddleSerial.SetOptions(0);
+  m_bGPIOPaddles = true;
+  mLogger.Write(FromKernel, LogNotice,
+                "GPIO paddles UART3 receiver enabled (GPIO8/9, 921600 baud)");
+}
+
+void CKernel::FeedGPIOPaddleBytes(const uint8_t *data, unsigned length) {
+  for (unsigned i = 0; i < length; i++) {
+    uint8_t b = data[i];
+    switch (m_PaddleParseState) {
+    case 0:
+      if (b == 0xAA) {
+        m_PaddleParseState = 1;
+      }
+      break;
+    case 1:
+      if (b == 0x55) {
+        m_PaddleParseState = 2;
+      } else if (b != 0xAA) {
+        m_PaddleParseState = 0;
+      }
+      break;
+    default:
+      m_PaddleFrame[m_PaddleParseState - 2] =
+          (b == 0xFF) ? 0xFF : (b > 228 ? 228 : b);
+      m_PaddleParseState++;
+      if (m_PaddleParseState == 6) {
+        uint64_t packed = (UINT64_C(1) << 32) |
+                          (uint64_t)m_PaddleFrame[0] |
+                          ((uint64_t)m_PaddleFrame[1] << 8) |
+                          ((uint64_t)m_PaddleFrame[2] << 16) |
+                          ((uint64_t)m_PaddleFrame[3] << 24);
+        __atomic_store_n(&m_GpioPaddlesPacked, packed, __ATOMIC_RELEASE);
+        m_GpioPaddlesLastTicks = CTimer::GetClockTicks();
+        m_PaddleParseState = 0;
+      }
+      break;
+    }
+  }
+}
+
+void CKernel::PollGPIOPaddles(void) {
+  if (!m_bGPIOPaddles) {
+    return;
+  }
+  uint8_t buf[64];
+  for (unsigned pass = 0; pass < 64; pass++) {
+    int n = mPaddleSerial.Read(buf, sizeof buf);
+    if (n == 0) {
+      break;
+    }
+    if (n < 0) {
+      m_PaddleParseState = 0;
+      continue;
+    }
+    FeedGPIOPaddleBytes(buf, (unsigned)n);
+  }
+  // If no valid frame arrives for 500 ms (e.g. RP2040 disconnected or reset),
+  // clear the snapshot so Auto mode returns to Joystick instead of latching.
+  uint64_t packed = __atomic_load_n(&m_GpioPaddlesPacked, __ATOMIC_RELAXED);
+  if ((packed & (UINT64_C(1) << 32)) != 0 &&
+      (CTimer::GetClockTicks() - m_GpioPaddlesLastTicks) > (CLOCKHZ / 2)) {
+    __atomic_store_n(&m_GpioPaddlesPacked, 0, __ATOMIC_RELEASE);
+  }
+}
+#endif
+
+int CKernel::GpioPaddle(int port, int paddle) {
+#if RASPPI >= 5
+  if (!m_bGPIOPaddles || port < 0 || port > 1 || paddle < 0 || paddle > 1) {
+    return -1;
+  }
+  uint64_t packed = __atomic_load_n(&m_GpioPaddlesPacked, __ATOMIC_ACQUIRE);
+  if ((packed & (UINT64_C(1) << 32)) == 0) {
+    return -1;
+  }
+  unsigned index = (unsigned)(port * 2 + paddle);
+  uint8_t value = (uint8_t)((packed >> (8 * index)) & 0xff);
+  return value == 0xFF ? -1 : (int)value;
+#else
+  (void)port;
+  (void)paddle;
+  return -1;
+#endif
+}
+
+//
 // Video
 //
 
@@ -1145,6 +1263,10 @@ const char *host_usb_root(int n) {
 }
 
 int host_gpio_joystick(int port) { return CKernel::Get()->GpioJoystick(port); }
+
+int host_gpio_paddle(int port, int paddle) {
+  return CKernel::Get()->GpioPaddle(port, paddle);
+}
 
 void host_reboot(void) { CKernel::Get()->Reboot(); }
 

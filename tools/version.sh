@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# version.sh - prints the BM7800 version from VERSION and git.
+# version.sh - prints the RPIMultiEmu version from VERSION and git.
 #
 
 cd "$(dirname "$0")/.." || exit 1

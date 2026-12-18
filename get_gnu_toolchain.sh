@@ -2,12 +2,12 @@
 #
 # get_gnu_toolchain.sh
 #
-# BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+# RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
 # Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
 #
 # Source this file to put the 64-bit Arm GNU Toolchain (aarch64-none-elf)
-# on PATH. Downloads the pinned release into ~/.cache/bm7800/toolchains on
-# first run, or accepts an existing toolchain when BM7800_ALLOW_ANY_TOOLCHAIN=1.
+# on PATH. Downloads the pinned release into ~/.cache/rpimultiemu/toolchains on
+# first run, or accepts an existing toolchain when RPIMULTIEMU_ALLOW_ANY_TOOLCHAIN=1.
 #
 
 TOOLCHAIN_VERSION=15.2.1
@@ -17,8 +17,8 @@ TOOLCHAIN_HOME_VAR=AARCH64_HOME
 TOOLCHAIN_NAME=arm-gnu-toolchain-${TOOLCHAIN_RELEASE}-x86_64-${TOOLCHAIN_TARGET}
 TOOLCHAIN_ARCHIVE=${TOOLCHAIN_NAME}.tar.xz
 TOOLCHAIN_URL=https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/${TOOLCHAIN_RELEASE}/${TOOLCHAIN_ARCHIVE}
-TOOLCHAIN_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/bm7800/toolchains
-TOOLCHAIN_HOME=${BM7800_TOOLCHAIN_HOME:-$TOOLCHAIN_CACHE/$TOOLCHAIN_NAME}
+TOOLCHAIN_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/rpimultiemu/toolchains
+TOOLCHAIN_HOME=${RPIMULTIEMU_TOOLCHAIN_HOME:-$TOOLCHAIN_CACHE/$TOOLCHAIN_NAME}
 
 toolchain_is_valid()
 {
@@ -89,12 +89,12 @@ fi
 if toolchain_is_valid "$TOOLCHAIN_HOME"
 then
     toolchain_use "$TOOLCHAIN_HOME"
-elif [ "${BM7800_ALLOW_ANY_TOOLCHAIN:-0}" = "1" ] && command -v $TOOLCHAIN_TARGET-gcc >/dev/null 2>&1
+elif [ "${RPIMULTIEMU_ALLOW_ANY_TOOLCHAIN:-0}" = "1" ] && command -v $TOOLCHAIN_TARGET-gcc >/dev/null 2>&1
 then
     echo "WARNING: Arm GNU Toolchain $TOOLCHAIN_VERSION ($TOOLCHAIN_TARGET) is not available." >&2
     toolchain_use "$(dirname "$(dirname "$(readlink -f "$(command -v $TOOLCHAIN_TARGET-gcc)")")")"
 else
     echo "Arm GNU Toolchain $TOOLCHAIN_VERSION ($TOOLCHAIN_TARGET) could not be installed." >&2
-    echo "Set BM7800_ALLOW_ANY_TOOLCHAIN=1 to build with the $TOOLCHAIN_TARGET-gcc on PATH." >&2
+    echo "Set RPIMULTIEMU_ALLOW_ANY_TOOLCHAIN=1 to build with the $TOOLCHAIN_TARGET-gcc on PATH." >&2
     return 1 2>/dev/null || exit 1
 fi

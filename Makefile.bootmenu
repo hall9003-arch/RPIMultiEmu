@@ -1,5 +1,5 @@
 #
-# Makefile.bootmenu - builds the bare-metal Retro Multi-Boot Menu kernel
+# Makefile.bootmenu - builds the RPIMultiEmu bare-metal Multi-Boot Menu kernel
 # (bootmenu-rpi5.img for Raspberry Pi 5).
 #
 # Run after circle-stdlib has been built by ./make_all.sh pi5:
@@ -16,11 +16,11 @@ include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
 ifneq ($(RASPPI),5)
-$(error Retro Bare-Metal Boot Menu supports Raspberry Pi 5 only (RASPPI=$(RASPPI)))
+$(error RPIMultiEmu Boot Menu supports Raspberry Pi 5 only (RASPPI=$(RASPPI)))
 endif
 
-BM7800_VERSION ?= $(shell sh tools/version.sh --semver)
-BM7800_GIT ?= $(shell sh tools/version.sh --git)
+RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
+RPIMULTIEMU_GIT ?= $(shell sh tools/version.sh --git)
 
 OBJS = src/bootmenu/main.o src/bootmenu/bootmenu.o src/bootmenu/bootmenu_config.o \
        src/options.o src/gamepad_profiles.o
@@ -33,8 +33,8 @@ include $(CIRCLEHOME)/Rules.mk
 
 INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
 
-VERSION_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
-                  -DBM7800_GIT=\"$(BM7800_GIT)\"
+VERSION_DEFINES = -DRPIMULTIEMU_VERSION=\"$(RPIMULTIEMU_VERSION)\" \
+                  -DRPIMULTIEMU_GIT=\"$(RPIMULTIEMU_GIT)\"
 CFLAGS += $(VERSION_DEFINES)
 CPPFLAGS += $(VERSION_DEFINES)
 

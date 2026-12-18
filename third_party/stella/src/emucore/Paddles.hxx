@@ -100,6 +100,14 @@ class Paddles : public Controller
     */
     static void setMouseSensitivity(int sensitivity);
 
+    /**
+      BM2600Pad: feed direct hardware potentiometer resistances (Ohms, or <0
+      when unplugged -> maximumResistance) from the RP2040 UART3 ADC bridge.
+      When enabled, bypasses mouse/digital/Stelladaptor deltas so real CX30
+      paddles remain authoritative every frame while respecting swappaddle.
+    */
+    void setDirectResistance(int32_t resP0, int32_t resP1, bool enabled);
+
   private:
     // Range of values over which digital and mouse movement is scaled
     // to paddle resistance
@@ -126,6 +134,10 @@ class Paddles : public Controller
     int myCharge[2], myLastCharge[2];
     int myLastAxisX, myLastAxisY;
     int myAxisDigitalZero, myAxisDigitalOne;
+
+    bool myDirectSwapPaddle;
+    bool myDirectEnabled;
+    int32_t myDirectRes0, myDirectRes1;
 
     static int _DIGITAL_SENSITIVITY, _DIGITAL_DISTANCE;
     static int _MOUSE_SENSITIVITY;

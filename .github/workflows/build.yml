@@ -1,4 +1,4 @@
-name: Build BM7800 (Pi 4 & Pi 5) & Retro Multi-Boot (Pi 5)
+name: Build RPIMultiEmu (Pi 5 Multi-Boot & Standalone BM7800)
 
 on:
   push:
@@ -38,14 +38,14 @@ jobs:
       - name: Cache Arm GNU Toolchain (aarch64-none-elf)
         uses: actions/cache@v4
         with:
-          path: ~/.cache/bm7800/toolchains
+          path: ~/.cache/rpimultiemu/toolchains
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
       - name: Cache FinalBurn Neo source snapshot
         if: matrix.board == 'pi5'
         uses: actions/cache@v4
         with:
-          path: ~/.cache/bm7800/fbneo
+          path: ~/.cache/rpimultiemu/fbneo
           key: fbneo-9ca62cec02
 
       - name: Ensure scripts are executable
@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Upload Pi 5 BM2600 kernel
+      - name: Upload Pi 5 BM2600Pad kernel
         if: matrix.board == 'pi5'
         uses: actions/upload-artifact@v4
         with:
@@ -112,7 +112,7 @@ jobs:
       - name: Cache Arm GNU Toolchain (aarch64-none-elf)
         uses: actions/cache@v4
         with:
-          path: ~/.cache/bm7800/toolchains
+          path: ~/.cache/rpimultiemu/toolchains
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
       - name: Build BM800Pad (Pi 5, experiment branch)
@@ -159,7 +159,7 @@ jobs:
           name: coleco-pi5
           path: build/coleco-kernels
 
-      - name: Download Pi 5 BM2600 kernel
+      - name: Download Pi 5 BM2600Pad kernel
         uses: actions/download-artifact@v4
         with:
           name: a2600-pi5
@@ -183,14 +183,14 @@ jobs:
           path: build/sdcard/
           if-no-files-found: error
 
-      - name: Assemble 6-system Pi 5 Retro multi-boot SD card (7800 + BM800Pad + C64 + ColecoVision + 2600 + FBNeo)
+      - name: Assemble RPIMultiEmu 6-system Pi 5 multi-boot SD card (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --bm800pad-dir build/bm800pad --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneo-dir build/fbneo-kernels --out build/sdcard-multiboot
 
-      - name: Upload 6-system Pi 5 Retro multi-boot SD card image
+      - name: Upload RPIMultiEmu Pi 5 multi-boot SD card image
         uses: actions/upload-artifact@v4
         with:
-          name: bm-retro-multiboot-pi5
+          name: rpimultiemu-pi5
           path: build/sdcard-multiboot/
           if-no-files-found: error

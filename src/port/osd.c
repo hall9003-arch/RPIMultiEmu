@@ -960,7 +960,7 @@ void bm7800_osd_render(uint8_t *fb, int pitch, int view_x, int view_y, int view_
 		              "Save Settings to SD", "");
 
 		/* Live hardware & cartridge status panel */
-		snprintf(buf, sizeof(buf), "BM7800 %s (%s)", BM7800_VERSION, BM7800_GIT);
+		snprintf(buf, sizeof(buf), "BM7800 %s (%s)", RPIMULTIEMU_VERSION, RPIMULTIEMU_GIT);
 		draw_str(fb, pitch, view_x, view_y, view_w, view_h, 16, 86, buf, COL_ACCENT, -1, 36);
 		snprintf(buf, sizeof(buf), "Board: %.29s", host_model_name());
 		draw_str(fb, pitch, view_x, view_y, view_w, view_h, 16, 100, buf, COL_TEXT, -1, 36);

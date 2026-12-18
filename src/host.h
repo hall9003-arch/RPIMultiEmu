@@ -1,7 +1,7 @@
 /*
- * host.h - services the Circle kernel provides to the BM7800 emulator.
+ * host.h - services the Circle kernel provides to RPIMultiEmu emulator cores.
  *
- * BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+ * RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
  * Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
  *
  * This program is free software: you can redistribute it and/or modify
@@ -22,8 +22,8 @@
  * are implemented in src/kernel.cpp.
  */
 
-#ifndef BM7800_HOST_H_
-#define BM7800_HOST_H_
+#ifndef RPIMULTIEMU_HOST_H_
+#define RPIMULTIEMU_HOST_H_
 
 #include <stdint.h>
 
@@ -31,14 +31,14 @@
 extern "C" {
 #endif
 
-/* ---- Options (cmdline.txt and bm7800.cfg) ------------------------------- */
+/* ---- Options (cmdline.txt and <emu>.cfg) -------------------------------- */
 
 const char *host_option(const char *name, const char *default_value);
 int host_option_int(const char *name, int default_value);
 double host_option_double(const char *name, double default_value);
 /* Changes a setting, which then wins over cmdline.txt; host_options_save()
-   writes the settings to bm7800.cfg on the SD card. Both return 0 on
-   failure. */
+   writes the settings to the active emulator's .cfg file on the SD card.
+   Both return 0 on failure. */
 int host_option_set(const char *name, const char *value);
 int host_options_save(void);
 
@@ -161,6 +161,13 @@ static inline uint32_t host_pad_generic_buttons(uint32_t buttons)
    Always 0 when GPIO joysticks are disabled. */
 int host_gpio_joystick(int port);
 
+/* POT value (0..228) of paddle PADDLE (0 or 1) wired to GPIO port PORT (0 or 1)
+   via the RP2040-Zero UART3 (GPIO 8/9, 921,600 baud) ADC bridge on Pi 5, or -1
+   if GPIO paddles are disabled, unsupported (Pi 4), no valid packet has been
+   received in the last 500 ms, or the RP2040 reports no paddle connected on
+   that channel (0xFF sentinel). */
+int host_gpio_paddle(int port, int paddle);
+
 /* Mouse buttons. */
 #define HOST_MOUSE_LEFT   0x01
 #define HOST_MOUSE_RIGHT  0x02
@@ -199,7 +206,7 @@ void host_log(const char *message);
 /* Where the log goes (enable_logging=off|uart|file). */
 #define HOST_LOG_OFF  0
 #define HOST_LOG_UART 1  /* serial port, GPIO14/15 at 115200 */
-#define HOST_LOG_FILE 2  /* serial port and /bm7800.log on the SD card */
+#define HOST_LOG_FILE 2  /* serial port and /<emu>.log on the SD card */
 int host_log_destination(void);
 /* Changes it at once. Returns 0 if the log file cannot be opened. */
 int host_set_log_destination(int destination);
@@ -208,4 +215,4 @@ int host_set_log_destination(int destination);
 }
 #endif
 
-#endif /* BM7800_HOST_H_ */
+#endif /* RPIMULTIEMU_HOST_H_ */

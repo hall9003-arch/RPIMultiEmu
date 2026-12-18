@@ -14,7 +14,7 @@
 // limitations under the License.
 //
 // Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
-// and BMC64. Adapted for BM7800 (Raspberry Pi 4 and 5).
+// and BMC64. Adapted for RPIMultiEmu (Raspberry Pi 4 and 5).
 //
 
 #include "kernel.h"

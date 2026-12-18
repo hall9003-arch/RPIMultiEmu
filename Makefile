@@ -1,5 +1,5 @@
 #
-# Makefile for the BM7800 kernel image (Raspberry Pi 4 and 5, 64-bit).
+# Makefile for the RPIMultiEmu BM7800 (Atari 7800) kernel image (Raspberry Pi 4 and 5, 64-bit).
 #
 # Run ./make_all.sh pi4 or ./make_all.sh pi5 once first; it fetches/builds
 # circle-stdlib and then compiles the kernel:
@@ -18,11 +18,11 @@ include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
 ifeq ($(filter 4 5,$(RASPPI)),)
-$(error BM7800 supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
+$(error RPIMultiEmu supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
 endif
 
-BM7800_VERSION ?= $(shell sh tools/version.sh --semver)
-BM7800_GIT ?= $(shell sh tools/version.sh --git)
+RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
+RPIMULTIEMU_GIT ?= $(shell sh tools/version.sh --git)
 
 PRO_DIR := third_party/prosystem
 include src/port/bm7800.mk
@@ -58,8 +58,8 @@ INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
 # See src/port/fswrap.c
 LDFLAGS += --wrap=stat
 
-VERSION_DEFINES = -DBM7800_VERSION=\"$(BM7800_VERSION)\" \
-                  -DBM7800_GIT=\"$(BM7800_GIT)\"
+VERSION_DEFINES = -DRPIMULTIEMU_VERSION=\"$(RPIMULTIEMU_VERSION)\" \
+                  -DRPIMULTIEMU_GIT=\"$(RPIMULTIEMU_GIT)\"
 CFLAGS += $(VERSION_DEFINES)
 CPPFLAGS += $(VERSION_DEFINES)
 

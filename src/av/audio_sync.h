@@ -1,14 +1,29 @@
 /*
  * audio_sync.h - Phase-continuous Dynamic Rate Control (DRC) audio resampler.
  *
+ * RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi 4 and 5
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
  * Keeps bare-metal HDMI/PWM audio tightly synchronized with VSync-locked or
  * timer-paced video on Raspberry Pi 4 (384-frame DMA chunks) and Raspberry Pi 5
  * (1536-frame DMA chunks), with zero frame-boundary clicks and strict latency
  * bounds.
  */
 
-#ifndef BM7800_AUDIO_SYNC_H_
-#define BM7800_AUDIO_SYNC_H_
+#ifndef RPIMULTIEMU_AUDIO_SYNC_H_
+#define RPIMULTIEMU_AUDIO_SYNC_H_
 
 #include <stdint.h>
 
@@ -185,4 +200,4 @@ static inline unsigned audio_sync_resample(struct audio_sync_state *st,
 }
 #endif
 
-#endif /* BM7800_AUDIO_SYNC_H_ */
+#endif /* RPIMULTIEMU_AUDIO_SYNC_H_ */

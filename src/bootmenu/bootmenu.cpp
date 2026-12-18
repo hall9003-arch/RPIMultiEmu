@@ -1,11 +1,24 @@
 //
-// bootmenu.cpp - Bare-metal Retro Multi-System Boot Menu for Raspberry Pi 5.
+// bootmenu.cpp - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 5.
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
-// Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600), and
+// Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad), and
 // FinalBurn Neo Arcade (BMFBNeo) on a single FAT32 SD card using Raspberry Pi 5
 // native hardware tryboot (mailbox tag 0x00038064 + SD:/tryboot.txt +
 // CBcmWatchdog::Restart(0)).
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
 #include "bootmenu.h"
@@ -225,7 +238,7 @@ bool CBootMenuKernel::Initialize(void) {
   if (!mSerial.Initialize(115200)) return false;
   if (!mInterrupt.Initialize()) return false;
   if (!mLogger.Initialize(&mSerial)) return false;
-  mLogger.Write(FromMenu, LogNotice, "Retro Bare-Metal Boot Menu " BM7800_VERSION " (" BM7800_GIT ")");
+  mLogger.Write(FromMenu, LogNotice, "RPIMultiEmu Boot Menu " RPIMULTIEMU_VERSION " (" RPIMULTIEMU_GIT ")");
 
   if (!mTimer.Initialize()) return false;
   if (!mGPIOManager.Initialize()) return false;
@@ -508,7 +521,7 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   case BM_TARGET_BM800PAD: msg = "Booting Atari 800XL / XE / 5200 (BM800Pad)..."; break;
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
-  case BM_TARGET_BM2600:   msg = "Booting Atari 2600 VCS (BM2600 / Stella)..."; break;
+  case BM_TARGET_BM2600PAD: msg = "Booting Atari 2600 VCS (BM2600Pad / Stella)..."; break;
   case BM_TARGET_BMFBNEO:  msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
   default: break;
   }
@@ -649,11 +662,11 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
     FillRect(20 + i * 120, 10, 120, 4, stripes[i]);
   }
 
-  DrawTextCentered(18, "RETRO BARE-METAL BOOT MENU", kColGold, 2);
+  DrawTextCentered(18, "RPIMULTIEMU BOOT MENU", kColGold, 2);
 
   char sub[96];
   snprintf(sub, sizeof sub, "%s  |  v%s (%s)",
-           CMachineInfo::Get()->GetMachineName(), BM7800_VERSION, BM7800_GIT);
+           CMachineInfo::Get()->GetMachineName(), RPIMULTIEMU_VERSION, RPIMULTIEMU_GIT);
   DrawTextCentered(37, sub, kColMuted, 1);
 
   static const char *const kTitles[BM_TARGET_COUNT] = {
@@ -661,7 +674,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "2. ATARI 800XL / XE/5200 (BM800Pad)",
       "3. COMMODORE 64          (BMC64)",
       "4. COLECOVISION          (BMColeco)",
-      "5. ATARI 2600 VCS        (BM2600)",
+      "5. ATARI 2600 VCS        (BM2600Pad)",
       "6. FINALBURN NEO ARCADE  (BMFBNeo)",
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
@@ -669,7 +682,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "atari800 + AltirraOS (NTSC) | SD:/atari800/{ROM,disks,...}",
       "VICE Bare-Metal | SD:/C64/{bios,disks,carts,tapes,prg}",
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
-      "Stella 2600 VCS | SD:/atari2600/{roms,states}",
+      "Stella + GPIO/4-Paddles | SD:/atari2600/{roms,states}",
       "FBNeo Arcade (CPS/NeoGeo/80s-90s) | SD:/fbneo/{roms,bios}",
   };
 
@@ -1055,8 +1068,8 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
           status_err = true;
         break;
       case NavBoot2600:
-        m_nSelected = BM_TARGET_BM2600;
-        if (!LaunchTarget(BM_TARGET_BM2600, status_msg, sizeof status_msg))
+        m_nSelected = BM_TARGET_BM2600PAD;
+        if (!LaunchTarget(BM_TARGET_BM2600PAD, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavBootFBNeo:

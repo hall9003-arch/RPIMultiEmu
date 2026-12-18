@@ -1,5 +1,20 @@
 /*
- * osd.h - on-screen menu and ROM browser for BM2600 (Atari 2600 / Stella).
+ * osd.h - on-screen menu, ROM browser, and live Controller/Paddle Test for BM2600Pad.
+ *
+ * BM2600Pad - Bare-metal Atari 2600 emulator for Raspberry Pi 5 (RPIMultiEmu)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #ifndef BM2600_OSD_H_
@@ -25,6 +40,7 @@ void bm2600_osd_open_menu(void);
 void bm2600_osd_open_browser(void);
 void bm2600_osd_close(void);
 int  bm2600_osd_is_open(void);
+int  bm2600_osd_is_test_mode(void);
 
 void bm2600_osd_handle_nav(enum bm2600_nav nav);
 

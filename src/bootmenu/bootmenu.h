@@ -1,7 +1,7 @@
 //
-// bootmenu.h - Bare-metal Retro Multi-System Boot Menu for Raspberry Pi 5.
+// bootmenu.h - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 5.
 //
-// Retro Bare-Metal Boot Menu
+// RPIMultiEmu Boot Menu
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -21,7 +21,7 @@
 #define BM_BOOTMENU_H_
 
 #if !defined(RASPPI) || RASPPI < 5
-#error "Retro Bare-Metal Boot Menu supports Raspberry Pi 5 only."
+#error "RPIMultiEmu Boot Menu supports Raspberry Pi 5 only."
 #endif
 
 #include <SDCard/emmc.h>
