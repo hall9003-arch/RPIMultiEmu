@@ -31,7 +31,7 @@ RASPI=${BOARD#pi}
 
 case "$RASPI" in
     4) KERNEL=kernel8-rpi4.img ;;
-    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEO=bmfbneo-rpi5; MAME2003=bmmame2003-rpi5 ;;
+    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEO=bmfbneo-rpi5; FBNEOFULL=bmfbneofull-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -96,7 +96,7 @@ echo "BUILD CIRCLE-STDLIB for Raspberry Pi $RASPI (64-bit)"
 echo "=============================================================="
 cd "$CIRCLE_STDLIB"
 find . -name config.cache -delete
-./configure --raspberrypi=$RASPI --kernel-max-size 192 -p aarch64-none-elf-
+./configure --raspberrypi=$RASPI --kernel-max-size 256 -p aarch64-none-elf-
 make -C libs/circle clean >/dev/null 2>&1 || true
 make -j"$(nproc)"
 
@@ -148,28 +148,28 @@ then
     make -f Makefile.fbneo TARGET="$FBNEO" -j"$(nproc)"
     FBNEO_END_HEX=$(aarch64-none-elf-nm -n "${FBNEO}.elf" | awk '$3 == "_end" { print $1; exit }')
     FBNEO_IMG_BYTES=$(wc -c < "${FBNEO}.img")
-    echo "  ${FBNEO}.img: ${FBNEO_IMG_BYTES} bytes, _end=0x${FBNEO_END_HEX} (limit 0x0C080000)"
-    if [ -n "$FBNEO_END_HEX" ] && [ $((0x$FBNEO_END_HEX)) -gt $((0x0C080000)) ]
+    echo "  ${FBNEO}.img: ${FBNEO_IMG_BYTES} bytes, _end=0x${FBNEO_END_HEX} (limit 0x10080000)"
+    if [ -n "$FBNEO_END_HEX" ] && [ $((0x$FBNEO_END_HEX)) -gt $((0x10080000)) ]
     then
-        echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
+        echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
         exit 1
     fi
     echo "=============================================================="
-    echo "BUILD BMMAME2003 (${MAME2003}.img)"
+    echo "BUILD BMFBNEOFULL (${FBNEOFULL}.img)"
     echo "=============================================================="
-    "$SRC_DIR/get_mame2003.sh"
-    rm -f src/mame2003/*.o src/mame2003/*.d build/mame2003/kernel.o build/mame2003/logging.o "${MAME2003}.img" "${MAME2003}.elf" "${MAME2003}.lst" "${MAME2003}.map"
-    make -f Makefile.mame2003 TARGET="$MAME2003" -j"$(nproc)"
-    MAME2003_END_HEX=$(aarch64-none-elf-nm -n "${MAME2003}.elf" | awk '$3 == "_end" { print $1; exit }')
-    MAME2003_IMG_BYTES=$(wc -c < "${MAME2003}.img")
-    echo "  ${MAME2003}.img: ${MAME2003_IMG_BYTES} bytes, _end=0x${MAME2003_END_HEX} (limit 0x0C080000)"
-    if [ -n "$MAME2003_END_HEX" ] && [ $((0x$MAME2003_END_HEX)) -gt $((0x0C080000)) ]
+    "$SRC_DIR/get_fbneo.sh"
+    rm -f src/fbneofull/*.o src/fbneofull/*.d build/fbneofull/kernel.o build/fbneofull/logging.o "${FBNEOFULL}.img" "${FBNEOFULL}.elf" "${FBNEOFULL}.lst" "${FBNEOFULL}.map"
+    make -f Makefile.fbneofull TARGET="$FBNEOFULL" -j"$(nproc)"
+    FBNEOFULL_END_HEX=$(aarch64-none-elf-nm -n "${FBNEOFULL}.elf" | awk '$3 == "_end" { print $1; exit }')
+    FBNEOFULL_IMG_BYTES=$(wc -c < "${FBNEOFULL}.img")
+    echo "  ${FBNEOFULL}.img: ${FBNEOFULL_IMG_BYTES} bytes, _end=0x${FBNEOFULL_END_HEX} (limit 0x10080000)"
+    if [ -n "$FBNEOFULL_END_HEX" ] && [ $((0x$FBNEOFULL_END_HEX)) -gt $((0x10080000)) ]
     then
-        echo "ERROR: ${MAME2003}.elf _end (0x${MAME2003_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
+        echo "ERROR: ${FBNEOFULL}.elf _end (0x${FBNEOFULL_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
         exit 1
     fi
     echo
-    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, ${FBNEO}.img, and ${MAME2003}.img for $BOARD"
+    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, ${FBNEO}.img, and ${FBNEOFULL}.img for $BOARD"
 else
     echo
     echo "Built $KERNEL and armstub8-rpi4.bin for $BOARD (standalone BM7800)"

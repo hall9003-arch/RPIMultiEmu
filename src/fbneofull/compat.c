@@ -1,5 +1,5 @@
 /*
- * compat.c - minimal bare-metal POSIX fallbacks for MAME 2003 / libretro-common
+ * compat.c - minimal bare-metal POSIX fallbacks for BMFBNeoFull / libretro-common
  * on Circle-newlib (weak symbols so native newlib implementations win if
  * present).
  *
@@ -43,28 +43,6 @@ retro_perf_tick_t cpu_features_get_perf_counter(void)
 	return (retro_perf_tick_t)(host_time() * 1000000.0);
 }
 
-void cpu_features_perf_calibrate(retro_time_t now)
-{
-	(void)now;
-}
-
-retro_time_t cpu_features_perf_to_usec(retro_perf_tick_t ticks)
-{
-	return (retro_time_t)ticks;
-}
-
-retro_perf_tick_t cpu_features_perf_from_usec(retro_time_t usec)
-{
-	return usec > 0 ? (retro_perf_tick_t)usec : 0;
-}
-
-void retro_sleep_until_us(retro_time_t deadline)
-{
-	retro_time_t now = cpu_features_get_time_usec();
-	if (deadline > now)
-		host_sleep_us((unsigned)(deadline - now));
-}
-
 uint64_t cpu_features_get(void)
 {
 	return RETRO_SIMD_NEON | RETRO_SIMD_ASIMD;
@@ -73,19 +51,6 @@ uint64_t cpu_features_get(void)
 unsigned cpu_features_get_core_amount(void)
 {
 	return 4;
-}
-
-unsigned cpu_features_get_core_amount_physical(void)
-{
-	return 4;
-}
-
-size_t cpu_features_get_processor_order(unsigned *s, size_t len)
-{
-	size_t n = len < 4 ? len : 4;
-	for (size_t i = 0; i < n; i++)
-		s[i] = (unsigned)i;
-	return n;
 }
 
 void cpu_features_get_model_name(char *name, int len)

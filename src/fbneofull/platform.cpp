@@ -1,7 +1,8 @@
 /*
- * platform.cpp - BMMAME2003 bare-metal libretro host for MAME 2003 (0.78 Arcade).
+ * platform.cpp - BMFBNeoFull bare-metal libretro host for Full FinalBurn Neo
+ * (Complete Romset: Arcade + Consoles & Home Computers).
  *
- * BMMAME2003 - A bare metal MAME 2003 arcade emulator for Raspberry Pi 4 & 5
+ * BMFBNeoFull - A bare metal full-romset FinalBurn Neo emulator for Raspberry Pi 4 & 5
  * Part of the RPIMultiEmu project.
  *
  * This port layer is free software: you can redistribute it and/or modify
@@ -17,11 +18,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *
- * Note: The MAME 2003 (0.78) core itself is subject to its own non-commercial
- * license (see sdcard/licenses/MAME2003.txt).
+ * Note: The FinalBurn Neo core itself is subject to its own non-commercial
+ * license (see sdcard/licenses/FBNeo.txt).
  */
 
-#include "bmmame2003.h"
+#include "bmfbneofull.h"
 #include "input.h"
 #include "osd.h"
 #include "../host.h"
@@ -35,14 +36,12 @@
 #include <string.h>
 #include <sys/stat.h>
 
-struct bmmame2003_config bmmame_cfg = {
-	BMMAME2003_TATE_OFF,    /* tate_mode */
-	BMMAME2003_NEO_DEFAULT, /* neogeo_bios */
-	1,                      /* skip_disclaimer */
-	0,                      /* four_way */
-	0,                      /* mame_menu */
-	0,                      /* swap_ports */
-	0                       /* state_slot */
+struct bmfbneofull_config bmfbf_cfg = {
+	BMFBNEOFULL_TATE_OFF, /* tate_mode */
+	BMFBNEOFULL_NEO_MVS,  /* neogeo_mode */
+	1,                    /* diag_input (Hold Start) */
+	0,                    /* swap_ports */
+	0                     /* state_slot */
 };
 
 /* Host RGB565 video buffer (640x480) */
@@ -52,10 +51,11 @@ static int fb_pitch_pixels = 0;
 
 /* Current game state */
 static int game_loaded = 0;
+static int core_shutdown_req = 0;
 static char current_rom_path[256] = "";
 static char current_rom_name[96] = "No game loaded";
 
-/* Video geometry & rotation reported by MAME 2003 */
+/* Video geometry & rotation reported by FBNeo */
 static unsigned core_pixel_fmt = RETRO_PIXEL_FORMAT_RGB565;
 static unsigned core_rotation = 0; /* 0=0, 1=90 CCW, 2=180, 3=270 CCW */
 static int view_w = 320;
@@ -109,7 +109,17 @@ static inline uint16_t rgb1555_to_rgb565(uint16_t c)
 	return (uint16_t)((r << 11) | (g << 6) | ((g >> 4) << 5) | b);
 }
 
-static void mame2003_log_cb(enum retro_log_level level, const char *fmt, ...)
+static inline uint16_t read_src_rgb565(const uint8_t *row, int x,
+                                       int is_32bit, int is_1555)
+{
+	if (is_32bit)
+		return xrgb8888_to_rgb565(((const uint32_t *)row)[x]);
+	if (is_1555)
+		return rgb1555_to_rgb565(((const uint16_t *)row)[x]);
+	return ((const uint16_t *)row)[x];
+}
+
+static void fbneofull_log_cb(enum retro_log_level level, const char *fmt, ...)
 {
 	if (level < RETRO_LOG_INFO)
 		return;
@@ -125,34 +135,36 @@ static void mame2003_log_cb(enum retro_log_level level, const char *fmt, ...)
 		host_log(buf);
 }
 
-static bool mame2003_environ_cb(unsigned cmd, void *data)
+static bool fbneofull_environ_cb(unsigned cmd, void *data)
 {
 	switch (cmd) {
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE: {
 		struct retro_log_callback *cb = (struct retro_log_callback *)data;
-		if (cb) cb->log = mame2003_log_cb;
+		if (cb) cb->log = fbneofull_log_cb;
 		return true;
 	}
 	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
-		if (data) *(const char **)data = "/mame2003/bios";
+		if (data) *(const char **)data = "/fbneofull/bios";
 		return true;
 	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
-		if (data) *(const char **)data = "/mame2003/saves";
+		if (data) *(const char **)data = "/fbneofull/saves";
 		return true;
 	case RETRO_ENVIRONMENT_GET_CAN_DUPE:
 		if (data) *(bool *)data = true;
 		return true;
 	case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
 		return true;
-	case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
-		if (data) *(unsigned *)data = 2;
-		return true;
 	case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
 		if (!data) return false;
 		enum retro_pixel_format fmt = *(const enum retro_pixel_format *)data;
-		if (fmt == RETRO_PIXEL_FORMAT_RGB565 ||
-		    fmt == RETRO_PIXEL_FORMAT_XRGB8888 ||
-		    fmt == RETRO_PIXEL_FORMAT_0RGB1555) {
+		if (fmt == RETRO_PIXEL_FORMAT_RGB565) {
+			core_pixel_fmt = fmt;
+			return true;
+		}
+		/* Reject XRGB8888 so FBNeo picks RGB565 (fast 16-bit native path).
+		 * Note: FBNeo's error popup forces XRGB8888 ignoring return, handled
+		 * cleanly in video_cb. */
+		if (fmt == RETRO_PIXEL_FORMAT_0RGB1555) {
 			core_pixel_fmt = fmt;
 			return true;
 		}
@@ -195,84 +207,41 @@ static bool mame2003_environ_cb(unsigned cmd, void *data)
 		struct retro_variable *var = (struct retro_variable *)data;
 		if (!var || !var->key)
 			return false;
-		if (strcmp(var->key, "mame2003_skip_disclaimer") == 0) {
-			var->value = bmmame_cfg.skip_disclaimer ? "enabled" : "disabled";
+		if (strcmp(var->key, "fbneo-neogeo-mode") == 0) {
+			if (bmfbf_cfg.neogeo_mode == BMFBNEOFULL_NEO_AES)
+				var->value = "AES_EUR";
+			else if (bmfbf_cfg.neogeo_mode == BMFBNEOFULL_NEO_UNIBIOS)
+				var->value = "UNIBIOS";
+			else
+				var->value = "MVS_EUR";
 			return true;
 		}
-		if (strcmp(var->key, "mame2003_skip_warnings") == 0) {
-			var->value = bmmame_cfg.skip_disclaimer ? "enabled" : "disabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_display_setup") == 0) {
-			var->value = bmmame_cfg.mame_menu ? "enabled" : "disabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_four_way_emulation") == 0) {
-			var->value = bmmame_cfg.four_way ? "enabled" : "disabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_neogeo_bios") == 0) {
-			static const char *const neo_vals[BMMAME2003_NEO_COUNT] = {
-				"default", "euro", "us", "asia-aes", "unibios33"
-			};
-			var->value = neo_vals[bmmame_cfg.neogeo_bios % BMMAME2003_NEO_COUNT];
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_tate_mode") == 0) {
-			/* Keep core rotation standard; host handles TATE in video_cb. */
+		if (strcmp(var->key, "fbneo-vertical-mode") == 0) {
 			var->value = "disabled";
 			return true;
 		}
-		if (strcmp(var->key, "mame2003_sample_rate") == 0) {
+		if (strcmp(var->key, "fbneo-allow-depth-32") == 0) {
+			var->value = "disabled";
+			return true;
+		}
+		if (strcmp(var->key, "fbneo-samplerate") == 0) {
 			var->value = "48000";
 			return true;
 		}
-		if (strcmp(var->key, "mame2003_frameskip") == 0) {
+		if (strcmp(var->key, "fbneo-diagnostic-input") == 0) {
+			var->value = bmfbf_cfg.diag_input ? "Hold Start" : "None";
+			return true;
+		}
+		if (strcmp(var->key, "fbneo-hiscores") == 0) {
+			var->value = "enabled";
+			return true;
+		}
+		if (strcmp(var->key, "fbneo-frameskip-type") == 0) {
 			var->value = "disabled";
 			return true;
 		}
-		if (strcmp(var->key, "mame2003_vector_resolution") == 0) {
-			var->value = "640x480";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_core_sys_subfolder") == 0) {
-			var->value = "enabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_core_save_subfolder") == 0) {
-			var->value = "enabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_autosave_hiscore") == 0) {
-			var->value = "default";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_nvram_bootstraps") == 0) {
-			var->value = "enabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_dcs_speedhack") == 0) {
-			var->value = "enabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_mouse_device") == 0) {
-			var->value = "mouse";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_input_interface") == 0) {
-			var->value = "simultaneous";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_rstick_to_btns") == 0) {
-			var->value = "enabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_mame_remapping") == 0) {
-			var->value = "enabled";
-			return true;
-		}
-		if (strcmp(var->key, "mame2003_use_samples") == 0) {
-			var->value = "enabled";
+		if (strcmp(var->key, "fbneo-cpu-speed-adjust") == 0) {
+			var->value = "100%";
 			return true;
 		}
 		var->value = NULL;
@@ -287,17 +256,20 @@ static bool mame2003_environ_cb(unsigned cmd, void *data)
 	case RETRO_ENVIRONMENT_SET_MESSAGE: {
 		const struct retro_message *m = (const struct retro_message *)data;
 		if (m && m->msg)
-			bmmame2003_show_toast(m->msg);
+			bmfbneofull_show_toast(m->msg);
 		return true;
 	}
 	case RETRO_ENVIRONMENT_SET_MESSAGE_EXT: {
 		const struct retro_message_ext *m = (const struct retro_message_ext *)data;
 		if (m && m->msg)
-			bmmame2003_show_toast(m->msg);
+			bmfbneofull_show_toast(m->msg);
 		return true;
 	}
 	case RETRO_ENVIRONMENT_GET_MESSAGE_INTERFACE_VERSION:
 		if (data) *(unsigned *)data = 1;
+		return true;
+	case RETRO_ENVIRONMENT_SHUTDOWN:
+		core_shutdown_req = 1;
 		return true;
 	case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
 	case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
@@ -322,32 +294,24 @@ static unsigned effective_rotation(void)
 	 * When TATE mode is enabled for a vertical game, keep it unrotated (CW) or
 	 * flipped 180 (CCW) so a rotated monitor fills edge-to-edge. */
 	if (core_rotation == 1 || core_rotation == 3) {
-		if (bmmame_cfg.tate_mode == BMMAME2003_TATE_CW)
+		if (bmfbf_cfg.tate_mode == BMFBNEOFULL_TATE_CW)
 			return 0;
-		if (bmmame_cfg.tate_mode == BMMAME2003_TATE_CCW)
+		if (bmfbf_cfg.tate_mode == BMFBNEOFULL_TATE_CCW)
 			return 2;
 	}
 	return core_rotation;
 }
 
-static inline uint16_t read_src_rgb565(const uint8_t *row, int x,
-                                       int is_32bit, int is_1555)
-{
-	if (is_32bit)
-		return xrgb8888_to_rgb565(((const uint32_t *)row)[x]);
-	if (is_1555)
-		return rgb1555_to_rgb565(((const uint16_t *)row)[x]);
-	return ((const uint16_t *)row)[x];
-}
-
-static void mame2003_video_cb(const void *data, unsigned width, unsigned height,
-                              size_t pitch)
+static void fbneofull_video_cb(const void *data, unsigned width, unsigned height,
+                               size_t pitch)
 {
 	if (!data || !fb_pixels || width == 0 || height == 0)
 		return;
 
-	int is_32bit = (core_pixel_fmt == RETRO_PIXEL_FORMAT_XRGB8888);
-	int is_1555  = (core_pixel_fmt == RETRO_PIXEL_FORMAT_0RGB1555);
+	/* Detect if FBNeo forced XRGB8888 (e.g., error popup where pitch >= width*4) */
+	int is_32bit = (pitch >= width * 4 && core_pixel_fmt == RETRO_PIXEL_FORMAT_RGB565 &&
+	                width <= 320 && (pitch % 4 == 0) && pitch != width * 2);
+	int is_1555 = (core_pixel_fmt == RETRO_PIXEL_FORMAT_0RGB1555);
 
 	unsigned rot = effective_rotation();
 	int rot_w = (rot == 1 || rot == 3) ? (int)height : (int)width;
@@ -355,10 +319,10 @@ static void mame2003_video_cb(const void *data, unsigned width, unsigned height,
 
 	int out_w = rot_w;
 	int out_h = rot_h;
-	int need_scale = (rot_w > BMMAME2003_MAX_W || rot_h > BMMAME2003_MAX_H);
+	int need_scale = (rot_w > BMFBNEOFULL_MAX_W || rot_h > BMFBNEOFULL_MAX_H);
 	if (need_scale) {
-		if (out_w > BMMAME2003_MAX_W) out_w = BMMAME2003_MAX_W;
-		if (out_h > BMMAME2003_MAX_H) out_h = BMMAME2003_MAX_H;
+		if (out_w > BMFBNEOFULL_MAX_W) out_w = BMFBNEOFULL_MAX_W;
+		if (out_h > BMFBNEOFULL_MAX_H) out_h = BMFBNEOFULL_MAX_H;
 	}
 
 	const uint8_t *src_bytes = (const uint8_t *)data;
@@ -407,7 +371,7 @@ static void mame2003_video_cb(const void *data, unsigned width, unsigned height,
 			}
 		}
 	} else {
-		/* Oversized source (e.g. wide multi-screen or tall rotated): fit into 640x480 */
+		/* Oversized source (e.g., wide multi-screen or hi-res): fit into 640x480 */
 		for (int dy = 0; dy < out_h; dy++) {
 			uint16_t *dst = fb_pixels + (size_t)dy * fb_pitch_pixels;
 			int ry = (dy * rot_h) / out_h;
@@ -445,13 +409,13 @@ static void mame2003_video_cb(const void *data, unsigned width, unsigned height,
 	}
 
 	if (toast_msg[0] && host_time() < toast_until) {
-		bmmame2003_osd_draw_toast(fb_pixels, fb_pitch_pixels, view_w, view_h, toast_msg);
+		bmfbneofull_osd_draw_toast(fb_pixels, fb_pitch_pixels, view_w, view_h, toast_msg);
 	} else {
 		toast_msg[0] = '\0';
 	}
 }
 
-static size_t mame2003_audio_batch_cb(const int16_t *data, size_t frames)
+static size_t fbneofull_audio_batch_cb(const int16_t *data, size_t frames)
 {
 	if (!audio_open || !data || frames == 0)
 		return frames;
@@ -497,74 +461,68 @@ static size_t mame2003_audio_batch_cb(const int16_t *data, size_t frames)
 	return frames;
 }
 
-static void mame2003_audio_sample_cb(int16_t left, int16_t right)
+static void fbneofull_audio_sample_cb(int16_t left, int16_t right)
 {
 	int16_t pair[2] = { left, right };
-	mame2003_audio_batch_cb(pair, 1);
+	fbneofull_audio_batch_cb(pair, 1);
 }
 
-static void mame2003_input_poll_cb(void)
+static void fbneofull_input_poll_cb(void)
 {
-	/* Input already polled once per frame in bmmame2003_input_poll_frame(). */
+	/* Input already polled once per frame in bmfbneofull_input_poll_frame(). */
 }
 
-static int16_t mame2003_input_state_cb(unsigned port, unsigned device,
-                                       unsigned index, unsigned id)
+static int16_t fbneofull_input_state_cb(unsigned port, unsigned device,
+                                        unsigned index, unsigned id)
 {
-	return bmmame2003_input_state(port, device, index, id);
+	return bmfbneofull_input_state(port, device, index, id);
 }
 
 static void config_load(void)
 {
-	bmmame_cfg.tate_mode       = host_option_int("tate_mode", BMMAME2003_TATE_OFF);
-	bmmame_cfg.neogeo_bios     = host_option_int("neogeo_bios", BMMAME2003_NEO_DEFAULT);
-	bmmame_cfg.skip_disclaimer = host_option_int("skip_disclaimer", 1);
-	bmmame_cfg.four_way        = host_option_int("four_way", 0);
-	bmmame_cfg.mame_menu       = 0;
-	bmmame_cfg.swap_ports      = host_option_int("swap_ports", 0);
-	bmmame_cfg.state_slot      = host_option_int("state_slot", 0);
-	if (bmmame_cfg.neogeo_bios < 0 || bmmame_cfg.neogeo_bios >= BMMAME2003_NEO_COUNT)
-		bmmame_cfg.neogeo_bios = BMMAME2003_NEO_DEFAULT;
-	if (bmmame_cfg.state_slot < 0 || bmmame_cfg.state_slot > 9)
-		bmmame_cfg.state_slot = 0;
+	bmfbf_cfg.tate_mode   = host_option_int("tate_mode", BMFBNEOFULL_TATE_OFF);
+	bmfbf_cfg.neogeo_mode = host_option_int("neogeo_mode", BMFBNEOFULL_NEO_MVS);
+	bmfbf_cfg.diag_input  = host_option_int("diag_input", 1);
+	bmfbf_cfg.swap_ports  = host_option_int("swap_ports", 0);
+	bmfbf_cfg.state_slot  = host_option_int("state_slot", 0);
+	if (bmfbf_cfg.state_slot < 0 || bmfbf_cfg.state_slot > 9)
+		bmfbf_cfg.state_slot = 0;
 }
 
-void bmmame2003_config_save(void)
+void bmfbneofull_config_save(void)
 {
 	char buf[16];
-	snprintf(buf, sizeof(buf), "%d", bmmame_cfg.tate_mode);
+	snprintf(buf, sizeof(buf), "%d", bmfbf_cfg.tate_mode);
 	host_option_set("tate_mode", buf);
-	snprintf(buf, sizeof(buf), "%d", bmmame_cfg.neogeo_bios);
-	host_option_set("neogeo_bios", buf);
-	snprintf(buf, sizeof(buf), "%d", bmmame_cfg.skip_disclaimer);
-	host_option_set("skip_disclaimer", buf);
-	snprintf(buf, sizeof(buf), "%d", bmmame_cfg.four_way);
-	host_option_set("four_way", buf);
-	snprintf(buf, sizeof(buf), "%d", bmmame_cfg.swap_ports);
+	snprintf(buf, sizeof(buf), "%d", bmfbf_cfg.neogeo_mode);
+	host_option_set("neogeo_mode", buf);
+	snprintf(buf, sizeof(buf), "%d", bmfbf_cfg.diag_input);
+	host_option_set("diag_input", buf);
+	snprintf(buf, sizeof(buf), "%d", bmfbf_cfg.swap_ports);
 	host_option_set("swap_ports", buf);
-	snprintf(buf, sizeof(buf), "%d", bmmame_cfg.state_slot);
+	snprintf(buf, sizeof(buf), "%d", bmfbf_cfg.state_slot);
 	host_option_set("state_slot", buf);
 	host_options_save();
 }
 
-void bmmame2003_show_toast(const char *msg)
+void bmfbneofull_show_toast(const char *msg)
 {
 	if (!msg) return;
 	snprintf(toast_msg, sizeof(toast_msg), "%.63s", msg);
 	toast_until = host_time() + 2.5;
 }
 
-void bmmame2003_mark_options_dirty(void)
+void bmfbneofull_mark_options_dirty(void)
 {
 	options_dirty = 1;
 	view_dirty = 1;
 }
 
-void bmmame2003_set_osd_mode(int active)
+void bmfbneofull_set_osd_mode(int active)
 {
 	osd_view_active = active;
 	if (active) {
-		host_video_set_view(0, 0, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 4.0 / 3.0);
+		host_video_set_view(0, 0, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 4.0 / 3.0);
 	} else {
 		view_dirty = 1;
 		unsigned rot = effective_rotation();
@@ -575,26 +533,26 @@ void bmmame2003_set_osd_mode(int active)
 	}
 }
 
-int bmmame2003_is_loaded(void)
+int bmfbneofull_is_loaded(void)
 {
 	return game_loaded;
 }
 
-const char *bmmame2003_get_rom_name(void)
+const char *bmfbneofull_get_rom_name(void)
 {
 	return current_rom_name;
 }
 
-void bmmame2003_get_status(char *buf, int len)
+void bmfbneofull_get_status(char *buf, int len)
 {
 	if (!game_loaded)
-		snprintf(buf, (size_t)len, "BMMAME2003 %s - Select a MAME 0.78 ROM", RPIMULTIEMU_VERSION);
+		snprintf(buf, (size_t)len, "BMFBNeoFull %s - Select a ROM", RPIMULTIEMU_VERSION);
 	else
 		snprintf(buf, (size_t)len, "%.24s (%dx%d %.1fHz)",
 		         current_rom_name, view_w, view_h, core_fps);
 }
 
-int bmmame2003_load_rom(const char *path)
+int bmfbneofull_load_rom(const char *path)
 {
 	if (!path || !*path)
 		return 0;
@@ -604,13 +562,13 @@ int bmmame2003_load_rom(const char *path)
 		game_loaded = 0;
 	}
 
+	core_shutdown_req = 0;
 	core_pixel_fmt = RETRO_PIXEL_FORMAT_RGB565;
 	core_rotation = 0;
 	view_aspect = 4.0 / 3.0;
 	core_fps = 60.0;
 	core_sample_rate = 48000.0;
 	view_dirty = 1;
-	bmmame_cfg.mame_menu = 0;
 
 	struct retro_game_info info;
 	memset(&info, 0, sizeof(info));
@@ -620,7 +578,7 @@ int bmmame2003_load_rom(const char *path)
 	info.meta = NULL;
 
 	if (!retro_load_game(&info)) {
-		host_log("BMMAME2003: retro_load_game failed");
+		host_log("BMFBNeoFull: retro_load_game failed");
 		return 0;
 	}
 
@@ -653,26 +611,26 @@ int bmmame2003_load_rom(const char *path)
 
 	/* Clear framebuffer before first frame */
 	if (fb_pixels)
-		memset(fb_pixels, 0, (size_t)BMMAME2003_MAX_H * fb_pitch_bytes);
+		memset(fb_pixels, 0, (size_t)BMFBNEOFULL_MAX_H * fb_pitch_bytes);
 
-	bmmame2003_show_toast(current_rom_name);
+	bmfbneofull_show_toast(current_rom_name);
 	return 1;
 }
 
-void bmmame2003_reset(void)
+void bmfbneofull_reset(void)
 {
 	if (game_loaded) {
 		retro_reset();
-		bmmame2003_show_toast("Game Reset");
+		bmfbneofull_show_toast("Game Reset");
 	}
 }
 
 static void state_path(int slot, char *buf, size_t len)
 {
-	snprintf(buf, len, "/mame2003/states/%.64s.s%d", current_rom_name, slot % 10);
+	snprintf(buf, len, "/fbneofull/states/%.64s.s%d", current_rom_name, slot % 10);
 }
 
-int bmmame2003_save_state(int slot)
+int bmfbneofull_save_state(int slot)
 {
 	if (!game_loaded)
 		return 0;
@@ -684,8 +642,8 @@ int bmmame2003_save_state(int slot)
 		return 0;
 	int ok = 0;
 	if (retro_serialize(mem, sz)) {
-		ensure_dir("/mame2003");
-		ensure_dir("/mame2003/states");
+		ensure_dir("/fbneofull");
+		ensure_dir("/fbneofull/states");
 		char p[256];
 		state_path(slot, p, sizeof(p));
 		FILE *f = fopen(p, "wb");
@@ -698,7 +656,7 @@ int bmmame2003_save_state(int slot)
 	return ok;
 }
 
-int bmmame2003_load_state(int slot)
+int bmfbneofull_load_state(int slot)
 {
 	if (!game_loaded)
 		return 0;
@@ -728,25 +686,23 @@ int bmmame2003_load_state(int slot)
 	return ok;
 }
 
-void bmmame2003_main(void)
+void bmfbneofull_main(void)
 {
-	host_log("BMMAME2003 (MAME 2003 / 0.78 Arcade) core 1 starting");
+	host_log("BMFBNeoFull (Full FinalBurn Neo Romset) core 1 starting");
 	config_load();
 
 	/* Ensure structured SD directories exist */
-	ensure_dir("/mame2003");
-	ensure_dir("/mame2003/bios");
-	ensure_dir("/mame2003/bios/mame2003");
-	ensure_dir("/mame2003/bios/mame2003/samples");
-	ensure_dir("/mame2003/bios/mame2003/artwork");
-	ensure_dir("/mame2003/roms");
-	ensure_dir("/mame2003/states");
-	ensure_dir("/mame2003/saves");
-	ensure_dir("/mame2003/saves/mame2003");
+	ensure_dir("/fbneofull");
+	ensure_dir("/fbneofull/bios");
+	ensure_dir("/fbneofull/bios/fbneo");
+	ensure_dir("/fbneofull/roms");
+	ensure_dir("/fbneofull/states");
+	ensure_dir("/fbneofull/saves");
+	ensure_dir("/fbneofull/saves/fbneo");
 
-	if (host_video_init_rgb565(BMMAME2003_MAX_W, BMMAME2003_MAX_H,
+	if (host_video_init_rgb565(BMFBNEOFULL_MAX_W, BMFBNEOFULL_MAX_H,
 	                           &fb_pixels, &fb_pitch_bytes) != 0) {
-		host_log("BMMAME2003: host_video_init_rgb565 failed");
+		host_log("BMFBNeoFull: host_video_init_rgb565 failed");
 		for (;;)
 			host_sleep_us(100000);
 	}
@@ -766,25 +722,25 @@ void bmmame2003_main(void)
 		                     host_sound_chunk_frames(), audio_buf_ms);
 	}
 
-	bmmame2003_input_init();
-	bmmame2003_osd_init();
+	bmfbneofull_input_init();
+	bmfbneofull_osd_init();
 
-	/* Initialize libretro MAME 2003 core */
-	retro_set_environment(mame2003_environ_cb);
-	retro_set_video_refresh(mame2003_video_cb);
-	retro_set_audio_sample(mame2003_audio_sample_cb);
-	retro_set_audio_sample_batch(mame2003_audio_batch_cb);
-	retro_set_input_poll(mame2003_input_poll_cb);
-	retro_set_input_state(mame2003_input_state_cb);
+	/* Initialize full libretro FBNeo core */
+	retro_set_environment(fbneofull_environ_cb);
+	retro_set_video_refresh(fbneofull_video_cb);
+	retro_set_audio_sample(fbneofull_audio_sample_cb);
+	retro_set_audio_sample_batch(fbneofull_audio_batch_cb);
+	retro_set_input_poll(fbneofull_input_poll_cb);
+	retro_set_input_state(fbneofull_input_state_cb);
 	retro_init();
-	host_log("BMMAME2003: retro_init complete");
+	host_log("BMFBNeoFull: retro_init complete");
 
-	/* Optional cmdline auto-boot ROM (e.g. rom=/mame2003/roms/pacman.zip) */
+	/* Optional cmdline auto-boot ROM (e.g. rom=/fbneofull/roms/sf2.zip) */
 	const char *auto_rom = host_option("rom", "");
-	if (auto_rom && *auto_rom && bmmame2003_load_rom(auto_rom)) {
-		bmmame2003_set_osd_mode(0);
+	if (auto_rom && *auto_rom && bmfbneofull_load_rom(auto_rom)) {
+		bmfbneofull_set_osd_mode(0);
 	} else {
-		bmmame2003_osd_open();
+		bmfbneofull_osd_open();
 	}
 
 	for (;;) {
@@ -793,37 +749,46 @@ void bmmame2003_main(void)
 			break;
 		}
 
-		int osd_is_open = bmmame2003_osd_is_open();
-		bmmame2003_input_poll_frame(osd_is_open);
+		if (core_shutdown_req) {
+			core_shutdown_req = 0;
+			if (game_loaded) {
+				retro_unload_game();
+				game_loaded = 0;
+			}
+			bmfbneofull_osd_open();
+		}
 
-		if (bmmame2003_input_take_osd_toggle()) {
+		int osd_is_open = bmfbneofull_osd_is_open();
+		bmfbneofull_input_poll_frame(osd_is_open);
+
+		if (bmfbneofull_input_take_osd_toggle()) {
 			if (osd_is_open)
-				bmmame2003_osd_close();
+				bmfbneofull_osd_close();
 			else
-				bmmame2003_osd_open();
-			osd_is_open = bmmame2003_osd_is_open();
+				bmfbneofull_osd_open();
+			osd_is_open = bmfbneofull_osd_is_open();
 		}
 
 		if (osd_is_open) {
-			bmmame2003_osd_frame(fb_pixels, fb_pitch_pixels);
+			bmfbneofull_osd_frame(fb_pixels, fb_pitch_pixels);
 			host_video_present(1);
 			continue;
 		}
 
-		if (bmmame2003_input_take_reset())
-			bmmame2003_reset();
+		if (bmfbneofull_input_take_reset())
+			bmfbneofull_reset();
 
-		if (bmmame2003_input_take_quick_save()) {
-			if (bmmame2003_save_state(bmmame_cfg.state_slot))
-				bmmame2003_show_toast("State Saved");
+		if (bmfbneofull_input_take_quick_save()) {
+			if (bmfbneofull_save_state(bmfbf_cfg.state_slot))
+				bmfbneofull_show_toast("State Saved");
 			else
-				bmmame2003_show_toast("Save Failed");
+				bmfbneofull_show_toast("Save Failed");
 		}
-		if (bmmame2003_input_take_quick_load()) {
-			if (bmmame2003_load_state(bmmame_cfg.state_slot))
-				bmmame2003_show_toast("State Loaded");
+		if (bmfbneofull_input_take_quick_load()) {
+			if (bmfbneofull_load_state(bmfbf_cfg.state_slot))
+				bmfbneofull_show_toast("State Loaded");
 			else
-				bmmame2003_show_toast("No Saved State");
+				bmfbneofull_show_toast("No Saved State");
 		}
 
 		if (game_loaded) {

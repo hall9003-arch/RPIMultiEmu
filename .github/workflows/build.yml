@@ -48,15 +48,8 @@ jobs:
           path: ~/.cache/rpimultiemu/fbneo
           key: fbneo-9ca62cec02
 
-      - name: Cache MAME 2003 source snapshot
-        if: matrix.board == 'pi5'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/rpimultiemu/mame2003
-          key: mame2003-6db8b53904
-
       - name: Ensure scripts are executable
-        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh get_mame2003.sh tools/version.sh
+        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
 
       - name: Build ${{ matrix.board }}
         run: ./build_sdcard.sh ${{ matrix.board }} --skip-tests
@@ -105,12 +98,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Upload Pi 5 BMMAME2003 kernel
+      - name: Upload Pi 5 BMFBNeoFull kernel
         if: matrix.board == 'pi5'
         uses: actions/upload-artifact@v4
         with:
-          name: mame2003-pi5
-          path: build/mame2003-kernels/
+          name: fbneofull-pi5
+          path: build/fbneofull-kernels/
           if-no-files-found: error
           retention-days: 1
 
@@ -187,11 +180,11 @@ jobs:
           name: fbneo-pi5
           path: build/fbneo-kernels
 
-      - name: Download Pi 5 BMMAME2003 kernel
+      - name: Download Pi 5 BMFBNeoFull kernel
         uses: actions/download-artifact@v4
         with:
-          name: mame2003-pi5
-          path: build/mame2003-kernels
+          name: fbneofull-pi5
+          path: build/fbneofull-kernels
 
       - name: Verify standalone BM7800 SD card package (Pi 4 & Pi 5)
         run: |
@@ -205,10 +198,10 @@ jobs:
           path: build/sdcard/
           if-no-files-found: error
 
-      - name: Assemble RPIMultiEmu 7-system Pi 5 multi-boot SD card (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMMAME2003)
+      - name: Assemble RPIMultiEmu 7-system Pi 5 multi-boot SD card (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMFBNeoFull)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --bm800pad-dir build/bm800pad --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneo-dir build/fbneo-kernels --mame2003-dir build/mame2003-kernels --out build/sdcard-multiboot
+        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --bm800pad-dir build/bm800pad --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneo-dir build/fbneo-kernels --fbneofull-dir build/fbneofull-kernels --out build/sdcard-multiboot
 
       - name: Upload RPIMultiEmu Pi 5 multi-boot SD card image
         uses: actions/upload-artifact@v4

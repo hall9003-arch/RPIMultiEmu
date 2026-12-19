@@ -1,5 +1,5 @@
 /*
- * osd.h - BMMAME2003 RGB565 on-screen menu and SD/USB arcade ROM browser.
+ * osd.h - BMFBNeoFull RGB565 on-screen menu and SD/USB full-romset browser.
  *
  * Part of the RPIMultiEmu project.
  *
@@ -17,8 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef BMMAME2003_OSD_H_
-#define BMMAME2003_OSD_H_
+#ifndef BMFBNEOFULL_OSD_H_
+#define BMFBNEOFULL_OSD_H_
 
 #include <stdint.h>
 
@@ -26,20 +26,20 @@
 extern "C" {
 #endif
 
-void bmmame2003_osd_init(void);
-void bmmame2003_osd_open(void);
-void bmmame2003_osd_close(void);
-int bmmame2003_osd_is_open(void);
+void bmfbneofull_osd_init(void);
+void bmfbneofull_osd_open(void);
+void bmfbneofull_osd_close(void);
+int bmfbneofull_osd_is_open(void);
 
 /* Runs one OSD frame (polls nav input and draws into RGB565 buffer). */
-void bmmame2003_osd_frame(uint16_t *fb, int pitch_pixels);
+void bmfbneofull_osd_frame(uint16_t *fb, int pitch_pixels);
 
 /* Draws a bottom-centered RGB565 toast banner onto any game resolution. */
-void bmmame2003_osd_draw_toast(uint16_t *fb, int pitch_pixels, int view_w,
-                               int view_h, const char *text);
+void bmfbneofull_osd_draw_toast(uint16_t *fb, int pitch_pixels, int view_w,
+                                int view_h, const char *text);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* BMMAME2003_OSD_H_ */
+#endif /* BMFBNEOFULL_OSD_H_ */

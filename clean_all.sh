@@ -28,7 +28,7 @@ then
 fi
 if [ "$KEEP_SDCARD" -eq 1 ]
 then
-    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu ! -name bm800pad ! -name coleco-kernels ! -name a2600-kernels ! -name fbneo-kernels ! -name mame2003-kernels -exec rm -rf {} + 2>/dev/null
+    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu ! -name bm800pad ! -name coleco-kernels ! -name a2600-kernels ! -name fbneo-kernels ! -name fbneofull-kernels -exec rm -rf {} + 2>/dev/null
 else
     rm -rf build
 fi
@@ -38,11 +38,11 @@ rm -f kernel*.img kernel*.elf kernel*.lst kernel*.map \
       bm2600-*.img bm2600-*.elf bm2600-*.lst bm2600-*.map \
       bm2600pad-*.img bm2600pad-*.elf bm2600pad-*.lst bm2600pad-*.map \
       bmfbneo-*.img bmfbneo-*.elf bmfbneo-*.lst bmfbneo-*.map \
-      bmmame2003-*.img bmmame2003-*.elf bmmame2003-*.lst bmmame2003-*.map \
+      bmfbneofull-*.img bmfbneofull-*.elf bmfbneofull-*.lst bmfbneofull-*.map \
       src/coleco/*.o src/coleco/*.d \
       src/a2600/*.o src/a2600/*.d \
       src/fbneo/*.o src/fbneo/*.d \
-      src/mame2003/*.o src/mame2003/*.d
+      src/fbneofull/*.o src/fbneofull/*.d
 
 if [ -d "$SRC_DIR/third_party/circle-stdlib/.git" ] || [ -f "$SRC_DIR/third_party/circle-stdlib/.git" ]
 then

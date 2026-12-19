@@ -1,0 +1,244 @@
+#
+# Makefile.fbneofull - builds the bare-metal BMFBNeoFull (Full FinalBurn Neo
+# Complete Romset: Arcade + Consoles & Home Computers) kernel image for
+# Raspberry Pi 4 and Raspberry Pi 5 (64-bit).
+#
+# Completely separate from Makefile.fbneo (Arcade-Only BMFBNeo): compiles
+# upstream FBNeo's Makefile.all without SUPPORT_SPLIT_DRIVER so every arcade
+# board and home system supported by FBNeo is built in, with its own isolated
+# generated driverlist.h under build/fbneofull/gen/.
+#
+#   pi4 -> make -f Makefile.fbneofull TARGET=bmfbneofull-rpi4
+#   pi5 -> make -f Makefile.fbneofull TARGET=bmfbneofull-rpi5
+#
+
+ROOT := $(CURDIR)
+
+ifeq ($(wildcard third_party/circle-stdlib/Config.mk),)
+$(error circle-stdlib is not configured. Run ./make_all.sh pi4 or ./make_all.sh pi5 first)
+endif
+
+ifeq ($(wildcard third_party/fbneo/src/burner/libretro/libretro.cpp),)
+$(error third_party/fbneo is missing. Run ./get_fbneo.sh first)
+endif
+
+include third_party/circle-stdlib/Config.mk
+include $(CIRCLEHOME)/Config.mk
+
+ifeq ($(filter 4 5,$(RASPPI)),)
+$(error BMFBNeoFull supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
+endif
+
+RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
+RPIMULTIEMU_GIT     ?= $(shell sh tools/version.sh --git)
+
+ifeq ($(RASPPI),4)
+TARGET ?= bmfbneofull-rpi4
+else
+TARGET ?= bmfbneofull-rpi5
+endif
+
+BUILD := build/fbneofull
+
+.DEFAULT_GOAL :=
+
+OBJS = src/main.o $(BUILD)/kernel.o $(BUILD)/logging.o src/options.o src/gamepad_profiles.o \
+       src/fbneofull/platform.o src/fbneofull/input.o src/fbneofull/osd.o src/fbneofull/compat.o \
+       src/port/fswrap.o \
+       src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o \
+       src/av/video.o src/av/sound.o src/av/hdmisound.o src/av/scaler.o \
+       src/kms/common/filter.o src/kms/common/modes.o \
+       src/v3d/gpu.o src/v3d/draw.o src/v3d/crt.o src/v3d/shaders.o
+
+ifeq ($(RASPPI),4)
+OBJS += src/kms/pi4/dlist.o src/kms/pi4/hvs.o src/kms/pi4/display.o \
+        src/kms/pi4/phy.o src/kms/pi4/modeset.o
+else
+OBJS += src/kms/pi5/dlist.o src/kms/pi5/hvs.o src/kms/pi5/display.o \
+        src/kms/pi5/phy.o src/kms/pi5/modeset.o \
+        src/pi45/board.o src/pi45/fan.o
+endif
+
+src/av/scaler.o: OPTIMIZE = -O3
+
+include $(CIRCLEHOME)/Rules.mk
+
+INCLUDE := $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE) -I $(CIRCLEHOME)/addon/fatfs
+
+LDFLAGS += --wrap=stat --gc-sections
+
+EMU_DEFINES = -DRPIMULTIEMU_VERSION=\"$(RPIMULTIEMU_VERSION)\" \
+              -DRPIMULTIEMU_GIT=\"$(RPIMULTIEMU_GIT)\" \
+              -DEMU_NAME=\"BMFBNeoFull\" \
+              -DEMU_TAG=\"bmfbneofull\" \
+              -DEMU_CORE_LABEL=\"FBNeo-Full\" \
+              -DEMU_CFG_FILE=\"SD:/bmfbneofull.cfg\" \
+              -DEMU_LOG_FILE=\"/bmfbneofull.log\" \
+              -DEMU_ENTRY_FN=bmfbneofull_main \
+              -DEMU_VIDEO_RGB565 \
+              -DEMU_MAX_FB_W=640 \
+              -DEMU_MAX_FB_H=480
+
+CFLAGS   += $(EMU_DEFINES)
+CPPFLAGS += $(EMU_DEFINES)
+
+# Snapshot fully-resolved Circle/circle-stdlib flags before including FBNeo's
+# Makefile.common (which appends host-style -std=gnu99/-std=gnu++98 to CFLAGS).
+CIRCLE_CFLAGS_SNAP   := $(CFLAGS)
+CIRCLE_CPPFLAGS_SNAP := $(CPPFLAGS)
+
+# Configure FBNeo's full Makefile.common + Makefile.all for bare-metal static integration.
+MAIN_FBNEO_DIR      := third_party/fbneo/src
+platform            := unix
+STATIC_LINKING      := 0
+EXTERNAL_ZLIB       := 0
+INCLUDE_7Z_SUPPORT  := 1
+INCLUDE_CHD_SUPPORT := 1
+CHD_LIBRETRO        := 0
+USE_CYCLONE         := 0
+HAVE_NEON           := 0
+HAVE_UWP            := 0
+SUPPORT_LARGE_FILES := 1
+AUTOGEN_DATS        := 0
+
+include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.common
+include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.all
+
+# Restore Circle's clean flags for our own C/C++ files.
+CFLAGS   := $(CIRCLE_CFLAGS_SNAP)
+CPPFLAGS := $(CIRCLE_CPPFLAGS_SNAP)
+
+# Always ensure generated m68kops.c is included even on a clean build before
+# host code generation runs.
+ifeq ($(filter $(M68K_CPU_DIR)/m68kops.c,$(SOURCES_C)),)
+SOURCES_C += $(M68K_CPU_DIR)/m68kops.c
+endif
+
+# Exclude libretro-common/features/features_cpu.c (provided natively via
+# Circle's hardware timer in src/fbneofull/compat.c).
+SOURCES_C := $(filter-out $(LIBRETRO_COMM_DIR)/features/features_cpu.c,$(SOURCES_C))
+
+FBNEO_C_OBJS       := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
+FBNEO_CXX_OBJS     := $(patsubst $(MAIN_FBNEO_DIR)/%.cpp,$(BUILD)/fbn/%.o,$(SOURCES_CXX))
+FBNEO_LIB          := $(BUILD)/libfbneofull.a
+FBNEO_FULL_GEN_DIR := $(BUILD)/gen
+FBNEO_GEN_STAMP    := $(FBNEO_FULL_GEN_DIR)/.bmfbneofull_gen
+
+# Prepend build/fbneofull/gen so burn.cpp always includes our full driverlist.h
+# without colliding with BMFBNeo's arcade-only driverlist.h in dep/generated/.
+FBNEO_INCFLAGS := -I $(FBNEO_FULL_GEN_DIR) $(foreach dir,$(INCLUDE_DIRS),-I $(dir))
+
+# Port files include libretro.h from FBNeo's libretro-common.
+src/fbneofull/%.o src/fbneofull/%.d: CPPFLAGS += -I src/fbneofull -I $(LIBRETRO_COMM_DIR)/include
+src/fbneofull/%.o src/fbneofull/%.d: CFLAGS   += -I src/fbneofull -I $(LIBRETRO_COMM_DIR)/include
+
+# Emulator-specific kernel.o and logging.o compiled into build/fbneofull/.
+$(BUILD)/kernel.o: src/kernel.cpp
+	@mkdir -p $(dir $@)
+	@echo "  CPP   $< (BMFBNeoFull)"
+	@$(CPP) $(CPPFLAGS) -c -o $@ $<
+
+$(BUILD)/logging.o: src/logging.cpp
+	@mkdir -p $(dir $@)
+	@echo "  CPP   $< (BMFBNeoFull)"
+	@$(CPP) $(CPPFLAGS) -c -o $@ $<
+
+# ---- Host code-generation step (full driverlist.h + shared lookup tables) --
+$(FBNEO_GEN_STAMP):
+	@echo "  GEN   FBNeo FULL driverlist.h & lookup tables..."
+	$(if $(shell mkdir -p $(FBNEO_GENERATED_DIR) $(FBNEO_FULL_GEN_DIR)),)
+	$(file >$(FBNEO_FULL_GEN_DIR)/sources.txt,$(SOURCES_CXX))
+	@tr ' ' '\n' < $(FBNEO_FULL_GEN_DIR)/sources.txt > $(FBNEO_FULL_GEN_DIR)/sources_lines.txt
+	@perl $(FBNEO_SCRIPTS_DIR)/gamelist.pl -o $(FBNEO_FULL_GEN_DIR)/driverlist.h \
+	      -l $(FBNEO_FULL_GEN_DIR)/gamelist.txt -f $(FBNEO_FULL_GEN_DIR)/sources_lines.txt >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/neo_sprite_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/neo_sprite_func.pl -o $(FBNEO_GENERATED_DIR)/neo_sprite_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/psikyo_tile_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/psikyo_tile_func.pl -o $(FBNEO_GENERATED_DIR)/psikyo_tile_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/cave_sprite_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/cave_sprite_func.pl -o $(FBNEO_GENERATED_DIR)/cave_sprite_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/cave_tile_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/cave_tile_func.pl -o $(FBNEO_GENERATED_DIR)/cave_tile_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/toa_gp9001_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/toa_gp9001_func.pl -o $(FBNEO_GENERATED_DIR)/toa_gp9001_func.h >/dev/null
+	@if [ ! -f $(FBNEO_GENERATED_DIR)/pgm_sprite.h ]; then \
+	      g++ -O2 -o $(FBNEO_FULL_GEN_DIR)/pgmspritecreate $(FBNEO_BURN_DRIVERS_DIR)/pgm/pgm_sprite_create.cpp && \
+	      $(FBNEO_FULL_GEN_DIR)/pgmspritecreate > $(FBNEO_GENERATED_DIR)/pgm_sprite.h; \
+	fi
+	@if [ ! -f $(FBNEO_CPU_DIR)/m68k/m68kops.c ]; then \
+	      gcc -O2 -o $(FBNEO_FULL_GEN_DIR)/m68kmake $(FBNEO_CPU_DIR)/m68k/m68kmake.c && \
+	      $(FBNEO_FULL_GEN_DIR)/m68kmake $(FBNEO_CPU_DIR)/m68k/ $(FBNEO_CPU_DIR)/m68k/m68k_in.c >/dev/null; \
+	fi
+	@if [ ! -f $(FBNEO_GENERATED_DIR)/ctv.h ]; then \
+	      g++ -O2 -o $(FBNEO_FULL_GEN_DIR)/ctvmake $(FBNEO_BURN_DRIVERS_DIR)/capcom/ctv_make.cpp && \
+	      $(FBNEO_FULL_GEN_DIR)/ctvmake > $(FBNEO_GENERATED_DIR)/ctv.h; \
+	fi
+	@touch $@
+
+# ---- Full FBNeo core C & C++ compilation into build/fbneofull/libfbneofull.a
+# Note: SUPPORT_SPLIT_DRIVER is intentionally NOT defined so burn.h enables
+# every BUILD_* family (all Arcade boards + Mega Drive/32X/CD, NES/FDS, SNES,
+# GBA, PC Engine/TG16/SGX/CD, SMS/GG/SG-1000, Coleco, MSX1, ZX Spectrum,
+# Channel F, Astrocade, Atari 2600, Neo Geo Pocket, Neo Geo CD).
+FBNEO_COMMON_DEFINES := -D__LIBRETRO__ -DLSB_FIRST -DUSE_SPEEDHACKS -DNDEBUG \
+	-DHAVE_UNISTD_H -D_FILE_OFFSET_BITS=64 \
+	-DINCLUDE_7Z_SUPPORT -DZ7_PPMD_SUPPORT -DZ7_ST \
+	-DINCLUDE_CHD_SUPPORT -DUSE_LIBRETRO_VFS -DCHDR_SYSTEM_ZLIB \
+	-DGIT_VERSION=\"9ca62ce\" -DGIT_DATE=\"261211\"
+
+FBNEO_C_FLAGS   = $(FBNEO_INCFLAGS) $(FBNEO_COMMON_DEFINES) \
+	-O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -fomit-frame-pointer \
+	-ffast-math -frounding-math -w -std=gnu99
+
+FBNEO_CXX_FLAGS = $(FBNEO_INCFLAGS) $(FBNEO_COMMON_DEFINES) \
+	-O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -fomit-frame-pointer \
+	-ffast-math -frounding-math -fno-rtti -fno-exceptions -fpermissive -w -std=gnu++98
+
+# Compile FBNeo against circle-newlib standard C/C++ headers only (not Circle's
+# bare-metal kernel headers like circle/macros.h which define BIT(n) and clash
+# with FBNeo/MAME CPU cores).
+FBNEO_BASE_CFLAGS   := $(ARCH) -isystem $(CIRCLE_STDLIB_INSTALL_DIR)/include $(CIRCLE_STDLIB_INCLUDES) -I $(CIRCLEHOME)/addon
+FBNEO_BASE_CPPFLAGS := $(ARCH) -isystem $(CIRCLE_STDLIB_INSTALL_DIR)/include $(CIRCLE_STDLIB_INCLUDES) -I $(CIRCLEHOME)/addon
+
+$(M68K_CPU_DIR)/m68kops.c: $(FBNEO_GEN_STAMP)
+	@:
+
+$(FBNEO_C_OBJS) $(FBNEO_CXX_OBJS): | $(FBNEO_GEN_STAMP)
+
+$(BUILD)/fbn/%.o: $(MAIN_FBNEO_DIR)/%.c
+	@mkdir -p $(dir $@)
+	@$(CC) $(FBNEO_BASE_CFLAGS) $(FBNEO_C_FLAGS) -c -o $@ $<
+
+$(BUILD)/fbn/%.o: $(MAIN_FBNEO_DIR)/%.cpp
+	@mkdir -p $(dir $@)
+	@$(CPP) $(FBNEO_BASE_CPPFLAGS) $(FBNEO_CXX_FLAGS) -c -o $@ $<
+
+# Archive via response file because full FBNeo has ~1300+ object files.
+$(FBNEO_LIB): $(FBNEO_C_OBJS) $(FBNEO_CXX_OBJS)
+	@echo "  AR    $@ ($(words $^) objects)"
+	$(file >$@.in,$^)
+	@rm -f $@
+	@$(AR) crs $@ @$@.in
+	@rm -f $@.in
+
+$(TARGET).img: $(FBNEO_LIB)
+
+LIBSTDCPP := $(shell $(CPP) $(ARCH) -print-file-name=libstdc++.a)
+LIBSUPCPP := $(shell $(CPP) $(ARCH) -print-file-name=libsupc++.a)
+
+LIBS := $(FBNEO_LIB) \
+	$(LIBSTDCPP) \
+	$(LIBSUPCPP) \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libc.a \
+	$(CIRCLE_STDLIB_INSTALL_DIR)/lib/libcirclenewlib.a \
+	$(CIRCLEHOME)/addon/SDCard/libsdcard.a \
+	$(CIRCLEHOME)/lib/usb/libusb.a \
+	$(CIRCLEHOME)/lib/input/libinput.a \
+	$(CIRCLEHOME)/addon/fatfs/libfatfs.a \
+	$(CIRCLEHOME)/lib/fs/libfs.a \
+	$(CIRCLEHOME)/lib/sound/libsound.a \
+	$(CIRCLEHOME)/lib/sched/libsched.a \
+	$(CIRCLEHOME)/lib/libcircle.a
+
+-include $(DEPS)

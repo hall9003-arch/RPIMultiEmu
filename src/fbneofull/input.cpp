@@ -1,5 +1,5 @@
 /*
- * input.cpp - BMMAME2003 USB gamepad, keyboard, GPIO joystick, and mouse driver.
+ * input.cpp - BMFBNeoFull USB gamepad, keyboard, GPIO joystick, and mouse driver.
  *
  * Part of the RPIMultiEmu project.
  *
@@ -16,41 +16,24 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *
- * Arcade 6-button layout (libretro MAME 2003 RETRO_DEVICE_JOYPAD):
- *   MAME 2003 maps: B=Btn1, Y=Btn2, X=Btn3, A=Btn4, L=Btn5, R=Btn6
+ * Arcade / Console layout (libretro RETRO_DEVICE_JOYPAD):
  *   USB Gamepad (P1..P4):
  *     D-Pad          -> Up/Down/Left/Right
  *     A (bottom)     -> Button 1 (RETRO_DEVICE_ID_JOYPAD_B)
- *     B (right)      -> Button 2 (RETRO_DEVICE_ID_JOYPAD_Y)
- *     X (left)       -> Button 3 (RETRO_DEVICE_ID_JOYPAD_X)
- *     Y (top)        -> Button 4 (RETRO_DEVICE_ID_JOYPAD_A)
- *     L              -> Button 5 (RETRO_DEVICE_ID_JOYPAD_L)
- *     R              -> Button 6 (RETRO_DEVICE_ID_JOYPAD_R)
- *     Select         -> Coin     (RETRO_DEVICE_ID_JOYPAD_SELECT)
- *     Start          -> Start    (RETRO_DEVICE_ID_JOYPAD_START)
+ *     B (right)      -> Button 2 (RETRO_DEVICE_ID_JOYPAD_A)
+ *     X (left)       -> Button 3 (RETRO_DEVICE_ID_JOYPAD_Y)
+ *     Y (top)        -> Button 4 (RETRO_DEVICE_ID_JOYPAD_X)
+ *     L / R          -> Button 5 / 6 (L / R)
+ *     L2 / R2        -> L2 / R2
+ *     L3 / R3        -> L3 / R3
+ *     Select         -> Coin / Select (RETRO_DEVICE_ID_JOYPAD_SELECT)
+ *     Start          -> Start         (RETRO_DEVICE_ID_JOYPAD_START)
  *     Home / Sel+St  -> OSD Menu
  *     Select+R / L   -> Quick Save / Quick Load
- *
- *   Keyboard (P1 + Arcade):
- *     Arrows         -> P1 Up/Down/Left/Right
- *     Z/Space/LCtrl  -> P1 Button 1
- *     X/LAlt         -> P1 Button 2
- *     A/LShift       -> P1 Button 3
- *     S              -> P1 Button 4
- *     Q              -> P1 Button 5
- *     W              -> P1 Button 6
- *     5 / RShift     -> P1 Coin
- *     1 / Enter      -> P1 Start
- *     6 / 2          -> P2 Coin / P2 Start
- *     Tab            -> MAME Internal Menu (DIP switches / remapping)
- *     F1 / Esc       -> RPIMultiEmu OSD Menu
- *     F2             -> Service / Test Mode (RETROK_F2)
- *     F3             -> Reset Game
- *     F7 / F8        -> Quick Save / Quick Load
  */
 
 #include "input.h"
-#include "bmmame2003.h"
+#include "bmfbneofull.h"
 #include "../host.h"
 #include "libretro.h"
 
@@ -67,12 +50,9 @@
 #define HID_2      0x1F
 #define HID_5      0x22
 #define HID_6      0x23
-#define HID_9      0x26
-#define HID_0      0x27
 #define HID_ENTER  0x28
 #define HID_ESC    0x29
 #define HID_BKSP   0x2A
-#define HID_TAB    0x2B
 #define HID_SPACE  0x2C
 #define HID_F1     0x3A
 #define HID_F2     0x3B
@@ -96,9 +76,6 @@ static uint16_t pad_mask[4];
 static int mouse_dx = 0;
 static int mouse_dy = 0;
 static unsigned mouse_buttons = 0;
-static int key_tab_down = 0;
-static int key_f2_down = 0;
-static int key_9_down = 0;
 
 static int req_osd_toggle = 0;
 static int req_quick_save = 0;
@@ -115,10 +92,10 @@ static int prev_combo_save = 0;
 static int prev_combo_load = 0;
 
 /* Key-repeat state for OSD navigation */
-static enum bmmame2003_nav repeat_nav = BMMAME_NAV_NONE;
+static enum bmfbneofull_nav repeat_nav = BMFBF_NAV_NONE;
 static double repeat_next_time = 0.0;
 
-void bmmame2003_input_init(void)
+void bmfbneofull_input_init(void)
 {
 	memset(pad_mask, 0, sizeof(pad_mask));
 	memset(prev_pad, 0, sizeof(prev_pad));
@@ -127,9 +104,6 @@ void bmmame2003_input_init(void)
 	mouse_dx = 0;
 	mouse_dy = 0;
 	mouse_buttons = 0;
-	key_tab_down = 0;
-	key_f2_down = 0;
-	key_9_down = 0;
 	req_osd_toggle = 0;
 	req_quick_save = 0;
 	req_quick_load = 0;
@@ -137,16 +111,16 @@ void bmmame2003_input_init(void)
 	prev_combo_osd = 0;
 	prev_combo_save = 0;
 	prev_combo_load = 0;
-	repeat_nav = BMMAME_NAV_NONE;
+	repeat_nav = BMFBF_NAV_NONE;
 }
 
-void bmmame2003_input_inject_coin(int player)
+void bmfbneofull_input_inject_coin(int player)
 {
 	if (player >= 0 && player < 4)
 		coin_inject_frames[player] = 8;
 }
 
-static uint16_t map_usb_pad(int st)
+static uint16_t map_usb_pad(int st, uint32_t ext_btns)
 {
 	uint16_t m = 0;
 	if (st < 0)
@@ -155,15 +129,20 @@ static uint16_t map_usb_pad(int st)
 	if (st & HOST_PAD_DOWN)   m |= (1u << RETRO_DEVICE_ID_JOYPAD_DOWN);
 	if (st & HOST_PAD_LEFT)   m |= (1u << RETRO_DEVICE_ID_JOYPAD_LEFT);
 	if (st & HOST_PAD_RIGHT)  m |= (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT);
-	/* MAME 2003 6-button layout: B=Btn1, Y=Btn2, X=Btn3, A=Btn4, L=Btn5, R=Btn6 */
+	/* 6-button arcade / console layout */
 	if (st & HOST_PAD_A)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_B);
-	if (st & HOST_PAD_B)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_Y);
-	if (st & HOST_PAD_X)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_X);
-	if (st & HOST_PAD_Y)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_A);
+	if (st & HOST_PAD_B)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_A);
+	if (st & HOST_PAD_X)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_Y);
+	if (st & HOST_PAD_Y)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_X);
 	if (st & HOST_PAD_L)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_L);
 	if (st & HOST_PAD_R)      m |= (1u << RETRO_DEVICE_ID_JOYPAD_R);
 	if (st & HOST_PAD_SELECT) m |= (1u << RETRO_DEVICE_ID_JOYPAD_SELECT);
 	if (st & HOST_PAD_START)  m |= (1u << RETRO_DEVICE_ID_JOYPAD_START);
+	/* Independent triggers & stick clicks (bits 8-11 of host_pad_buttons) */
+	if (ext_btns & (1u << 8))  m |= (1u << RETRO_DEVICE_ID_JOYPAD_L2);
+	if (ext_btns & (1u << 9))  m |= (1u << RETRO_DEVICE_ID_JOYPAD_R2);
+	if (ext_btns & (1u << 10)) m |= (1u << RETRO_DEVICE_ID_JOYPAD_L3);
+	if (ext_btns & (1u << 11)) m |= (1u << RETRO_DEVICE_ID_JOYPAD_R3);
 	return m;
 }
 
@@ -175,11 +154,11 @@ static uint16_t map_gpio_joy(int g)
 	if (g & HOST_JOY_LEFT)  m |= (1u << RETRO_DEVICE_ID_JOYPAD_LEFT);
 	if (g & HOST_JOY_RIGHT) m |= (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT);
 	if (g & HOST_JOY_FIRE)  m |= (1u << RETRO_DEVICE_ID_JOYPAD_B);
-	if (g & HOST_JOY_FIRE2) m |= (1u << RETRO_DEVICE_ID_JOYPAD_Y);
+	if (g & HOST_JOY_FIRE2) m |= (1u << RETRO_DEVICE_ID_JOYPAD_A);
 	return m;
 }
 
-void bmmame2003_input_poll_frame(int osd_open)
+void bmfbneofull_input_poll_frame(int osd_open)
 {
 	int usage, pressed;
 
@@ -239,35 +218,35 @@ void bmmame2003_input_poll_frame(int osd_open)
 		mouse_dx = 0;
 		mouse_dy = 0;
 		mouse_buttons = 0;
-		key_tab_down = 0;
-		key_f2_down = 0;
-		key_9_down = 0;
 		return;
 	}
 
 	/* Map USB pads -> Players 0..3 */
 	for (int i = 0; i < HOST_PADS; i++) {
 		int p = i;
-		if (bmmame_cfg.swap_ports && i < 2)
+		if (bmfbf_cfg.swap_ports && i < 2)
 			p = 1 - i;
 		if (raw_pad[i] >= 0) {
 			int st = raw_pad[i];
+			uint32_t ext = host_pad_buttons(i);
 			/* Suppress accidental Select+Start/L/R combo presses from reaching game */
-			if ((st & HOST_PAD_SELECT) && (st & (HOST_PAD_START | HOST_PAD_L | HOST_PAD_R)))
+			if ((st & HOST_PAD_SELECT) && (st & (HOST_PAD_START | HOST_PAD_L | HOST_PAD_R))) {
 				st &= ~(HOST_PAD_SELECT | HOST_PAD_START | HOST_PAD_L | HOST_PAD_R);
-			pad_mask[p] |= map_usb_pad(st);
+				ext &= ~((1u << 8) | (1u << 9));
+			}
+			pad_mask[p] |= map_usb_pad(st, ext);
 		}
 	}
 
 	/* Map GPIO 2-button joysticks -> P1 & P2 */
 	for (int g = 0; g < 2; g++) {
-		int p = bmmame_cfg.swap_ports ? (1 - g) : g;
+		int p = bmfbf_cfg.swap_ports ? (1 - g) : g;
 		pad_mask[p] |= map_gpio_joy(host_gpio_joystick(g));
 	}
 
 	/* Map keyboard -> P1 (+ P2 Coin/Start) */
-	int p1 = bmmame_cfg.swap_ports ? 1 : 0;
-	int p2 = bmmame_cfg.swap_ports ? 0 : 1;
+	int p1 = bmfbf_cfg.swap_ports ? 1 : 0;
+	int p2 = bmfbf_cfg.swap_ports ? 0 : 1;
 	unsigned mods = host_key_modifiers();
 
 	if (host_key_down(HID_UP))    pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_UP);
@@ -278,11 +257,11 @@ void bmmame2003_input_poll_frame(int osd_open)
 	if (host_key_down(HID_Z) || host_key_down(HID_SPACE) || (mods & MOD_LCTRL))
 		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_B);
 	if (host_key_down(HID_X) || (mods & MOD_LALT))
-		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_Y);
-	if (host_key_down(HID_A) || (mods & MOD_LSHIFT))
-		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_X);
-	if (host_key_down(HID_S))
 		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_A);
+	if (host_key_down(HID_A) || (mods & MOD_LSHIFT))
+		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_Y);
+	if (host_key_down(HID_S))
+		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_X);
 	if (host_key_down(HID_Q))
 		pad_mask[p1] |= (1u << RETRO_DEVICE_ID_JOYPAD_L);
 	if (host_key_down(HID_W))
@@ -298,10 +277,9 @@ void bmmame2003_input_poll_frame(int osd_open)
 	if (host_key_down(HID_2))
 		pad_mask[p2] |= (1u << RETRO_DEVICE_ID_JOYPAD_START);
 
-	/* Special MAME keyboard keys (passed via RETRO_DEVICE_KEYBOARD) */
-	key_tab_down = host_key_down(HID_TAB) ? 1 : 0;
-	key_f2_down  = host_key_down(HID_F2) ? 1 : 0;
-	key_9_down   = host_key_down(HID_9) ? 1 : 0;
+	/* F2 -> Service / Test button (FBNeo maps L2/R2/L3 for service/diag) */
+	if (host_key_down(HID_F2))
+		pad_mask[0] |= (1u << RETRO_DEVICE_ID_JOYPAD_L3) | (1u << RETRO_DEVICE_ID_JOYPAD_R2);
 
 	/* OSD-injected coin pulse */
 	for (int i = 0; i < 4; i++) {
@@ -315,8 +293,8 @@ void bmmame2003_input_poll_frame(int osd_open)
 	mouse_buttons = host_mouse(&mouse_dx, &mouse_dy);
 }
 
-int16_t bmmame2003_input_state(unsigned port, unsigned device, unsigned index,
-                               unsigned id)
+int16_t bmfbneofull_input_state(unsigned port, unsigned device, unsigned index,
+                                unsigned id)
 {
 	unsigned base = device & RETRO_DEVICE_MASK;
 
@@ -328,15 +306,6 @@ int16_t bmmame2003_input_state(unsigned port, unsigned device, unsigned index,
 		if (id < 16)
 			return (pad_mask[port] & (1u << id)) ? 1 : 0;
 		return 0;
-	}
-
-	if (base == RETRO_DEVICE_KEYBOARD && port == 0) {
-		switch (id) {
-		case RETROK_TAB: return (int16_t)key_tab_down;
-		case RETROK_F2:  return (int16_t)key_f2_down;
-		case RETROK_9:   return (int16_t)key_9_down;
-		default: return 0;
-		}
 	}
 
 	if (base == RETRO_DEVICE_MOUSE && port == 0) {
@@ -368,65 +337,65 @@ int16_t bmmame2003_input_state(unsigned port, unsigned device, unsigned index,
 	return 0;
 }
 
-int bmmame2003_input_take_osd_toggle(void)
+int bmfbneofull_input_take_osd_toggle(void)
 {
 	int v = req_osd_toggle;
 	req_osd_toggle = 0;
 	return v;
 }
 
-int bmmame2003_input_take_quick_save(void)
+int bmfbneofull_input_take_quick_save(void)
 {
 	int v = req_quick_save;
 	req_quick_save = 0;
 	return v;
 }
 
-int bmmame2003_input_take_quick_load(void)
+int bmfbneofull_input_take_quick_load(void)
 {
 	int v = req_quick_load;
 	req_quick_load = 0;
 	return v;
 }
 
-int bmmame2003_input_take_reset(void)
+int bmfbneofull_input_take_reset(void)
 {
 	int v = req_reset;
 	req_reset = 0;
 	return v;
 }
 
-enum bmmame2003_nav bmmame2003_input_poll_nav(void)
+enum bmfbneofull_nav bmfbneofull_input_poll_nav(void)
 {
 	int usage, pressed;
 	while (host_key_event(&usage, &pressed)) {
 		if (!pressed) {
-			if ((usage == HID_UP && repeat_nav == BMMAME_NAV_UP) ||
-			    (usage == HID_DOWN && repeat_nav == BMMAME_NAV_DOWN))
-				repeat_nav = BMMAME_NAV_NONE;
+			if ((usage == HID_UP && repeat_nav == BMFBF_NAV_UP) ||
+			    (usage == HID_DOWN && repeat_nav == BMFBF_NAV_DOWN))
+				repeat_nav = BMFBF_NAV_NONE;
 			continue;
 		}
 		switch (usage) {
 		case HID_UP:
-			repeat_nav = BMMAME_NAV_UP;
+			repeat_nav = BMFBF_NAV_UP;
 			repeat_next_time = host_time() + 0.35;
-			return BMMAME_NAV_UP;
+			return BMFBF_NAV_UP;
 		case HID_DOWN:
-			repeat_nav = BMMAME_NAV_DOWN;
+			repeat_nav = BMFBF_NAV_DOWN;
 			repeat_next_time = host_time() + 0.35;
-			return BMMAME_NAV_DOWN;
-		case HID_LEFT:  return BMMAME_NAV_LEFT;
-		case HID_RIGHT: return BMMAME_NAV_RIGHT;
+			return BMFBF_NAV_DOWN;
+		case HID_LEFT:  return BMFBF_NAV_LEFT;
+		case HID_RIGHT: return BMFBF_NAV_RIGHT;
 		case HID_ENTER:
 		case HID_KP_ENT:
 		case HID_SPACE:
-		case HID_Z:     return BMMAME_NAV_ACCEPT;
+		case HID_Z:     return BMFBF_NAV_ACCEPT;
 		case HID_ESC:
 		case HID_BKSP:
 		case HID_F1:
-		case HID_X:     return BMMAME_NAV_BACK;
-		case HID_PGUP:  return BMMAME_NAV_PGUP;
-		case HID_PGDN:  return BMMAME_NAV_PGDN;
+		case HID_X:     return BMFBF_NAV_BACK;
+		case HID_PGUP:  return BMFBF_NAV_PGUP;
+		case HID_PGDN:  return BMFBF_NAV_PGDN;
 		default: break;
 		}
 	}
@@ -440,44 +409,44 @@ enum bmmame2003_nav bmmame2003_input_poll_nav(void)
 		prev_pad[i] = st;
 
 		if (rising & HOST_PAD_UP) {
-			repeat_nav = BMMAME_NAV_UP;
+			repeat_nav = BMFBF_NAV_UP;
 			repeat_next_time = host_time() + 0.35;
-			return BMMAME_NAV_UP;
+			return BMFBF_NAV_UP;
 		}
 		if (rising & HOST_PAD_DOWN) {
-			repeat_nav = BMMAME_NAV_DOWN;
+			repeat_nav = BMFBF_NAV_DOWN;
 			repeat_next_time = host_time() + 0.35;
-			return BMMAME_NAV_DOWN;
+			return BMFBF_NAV_DOWN;
 		}
-		if (rising & HOST_PAD_LEFT)   return BMMAME_NAV_LEFT;
-		if (rising & HOST_PAD_RIGHT)  return BMMAME_NAV_RIGHT;
-		if (rising & HOST_PAD_A)      return BMMAME_NAV_ACCEPT;
-		if (rising & (HOST_PAD_B | HOST_PAD_HOME)) return BMMAME_NAV_BACK;
-		if (rising & HOST_PAD_L)      return BMMAME_NAV_PGUP;
-		if (rising & HOST_PAD_R)      return BMMAME_NAV_PGDN;
+		if (rising & HOST_PAD_LEFT)   return BMFBF_NAV_LEFT;
+		if (rising & HOST_PAD_RIGHT)  return BMFBF_NAV_RIGHT;
+		if (rising & HOST_PAD_A)      return BMFBF_NAV_ACCEPT;
+		if (rising & (HOST_PAD_B | HOST_PAD_HOME)) return BMFBF_NAV_BACK;
+		if (rising & HOST_PAD_L)      return BMFBF_NAV_PGUP;
+		if (rising & HOST_PAD_R)      return BMFBF_NAV_PGDN;
 
-		if (repeat_nav == BMMAME_NAV_UP && !(st & HOST_PAD_UP) && !host_key_down(HID_UP))
-			repeat_nav = BMMAME_NAV_NONE;
-		if (repeat_nav == BMMAME_NAV_DOWN && !(st & HOST_PAD_DOWN) && !host_key_down(HID_DOWN))
-			repeat_nav = BMMAME_NAV_NONE;
+		if (repeat_nav == BMFBF_NAV_UP && !(st & HOST_PAD_UP) && !host_key_down(HID_UP))
+			repeat_nav = BMFBF_NAV_NONE;
+		if (repeat_nav == BMFBF_NAV_DOWN && !(st & HOST_PAD_DOWN) && !host_key_down(HID_DOWN))
+			repeat_nav = BMFBF_NAV_NONE;
 	}
 
 	/* Poll GPIO Port 1 joystick */
 	int g = host_gpio_joystick(0);
 	int grising = g & ~prev_gpio[0];
 	prev_gpio[0] = g;
-	if (grising & HOST_JOY_UP)    return BMMAME_NAV_UP;
-	if (grising & HOST_JOY_DOWN)  return BMMAME_NAV_DOWN;
-	if (grising & HOST_JOY_LEFT)  return BMMAME_NAV_LEFT;
-	if (grising & HOST_JOY_RIGHT) return BMMAME_NAV_RIGHT;
-	if (grising & HOST_JOY_FIRE)  return BMMAME_NAV_ACCEPT;
-	if (grising & HOST_JOY_FIRE2) return BMMAME_NAV_BACK;
+	if (grising & HOST_JOY_UP)    return BMFBF_NAV_UP;
+	if (grising & HOST_JOY_DOWN)  return BMFBF_NAV_DOWN;
+	if (grising & HOST_JOY_LEFT)  return BMFBF_NAV_LEFT;
+	if (grising & HOST_JOY_RIGHT) return BMFBF_NAV_RIGHT;
+	if (grising & HOST_JOY_FIRE)  return BMFBF_NAV_ACCEPT;
+	if (grising & HOST_JOY_FIRE2) return BMFBF_NAV_BACK;
 
 	/* Auto-repeat Up/Down while held */
-	if (repeat_nav != BMMAME_NAV_NONE && host_time() >= repeat_next_time) {
+	if (repeat_nav != BMFBF_NAV_NONE && host_time() >= repeat_next_time) {
 		repeat_next_time = host_time() + 0.08;
 		return repeat_nav;
 	}
 
-	return BMMAME_NAV_NONE;
+	return BMFBF_NAV_NONE;
 }

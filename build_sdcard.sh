@@ -87,8 +87,8 @@ then
     "$SRC_DIR/tools/pi4scaler/run_tests.sh"
 fi
 
-rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels" "$BUILD_DIR/a2600-kernels" "$BUILD_DIR/fbneo-kernels" "$BUILD_DIR/mame2003-kernels"
-mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels" "$BUILD_DIR/a2600-kernels" "$BUILD_DIR/fbneo-kernels" "$BUILD_DIR/mame2003-kernels"
+rm -rf "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels" "$BUILD_DIR/a2600-kernels" "$BUILD_DIR/fbneo-kernels" "$BUILD_DIR/fbneofull-kernels"
+mkdir -p "$STAGING_DIR" "$BUILD_DIR/bootmenu" "$BUILD_DIR/coleco-kernels" "$BUILD_DIR/a2600-kernels" "$BUILD_DIR/fbneo-kernels" "$BUILD_DIR/fbneofull-kernels"
 
 # Raspberry Pi 4 & 5 firmware, DTBs, overlays, configs, licenses
 cp -r "$SRC_DIR"/sdcard/firmware/* "$STAGING_DIR/"
@@ -124,8 +124,7 @@ do
             make -f Makefile.a2600 TARGET="bm2600pad-r${board}" -j"$(nproc)"
             "$SRC_DIR/get_fbneo.sh"
             make -f Makefile.fbneo TARGET="bmfbneo-r${board}" -j"$(nproc)"
-            "$SRC_DIR/get_mame2003.sh"
-            make -f Makefile.mame2003 TARGET="bmmame2003-r${board}" -j"$(nproc)"
+            make -f Makefile.fbneofull TARGET="bmfbneofull-r${board}" -j"$(nproc)"
         fi
     else
         ./clean_all.sh --keep-sdcard
@@ -154,9 +153,9 @@ do
     then
         cp "$SRC_DIR/bmfbneo-r${board}.img" "$BUILD_DIR/fbneo-kernels/"
     fi
-    if [ -f "$SRC_DIR/bmmame2003-r${board}.img" ]
+    if [ -f "$SRC_DIR/bmfbneofull-r${board}.img" ]
     then
-        cp "$SRC_DIR/bmmame2003-r${board}.img" "$BUILD_DIR/mame2003-kernels/"
+        cp "$SRC_DIR/bmfbneofull-r${board}.img" "$BUILD_DIR/fbneofull-kernels/"
     fi
     if [ "$board" = "pi4" ]
     then

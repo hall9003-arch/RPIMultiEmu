@@ -3,7 +3,7 @@
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
 // Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad),
-// FinalBurn Neo Arcade (BMFBNeo), and MAME 2003 Arcade (BMMAME2003) on a single
+// FinalBurn Neo Arcade (BMFBNeo), and FinalBurn Neo Full (BMFBNeoFull) on a single
 // FAT32 SD card using Raspberry Pi 5 native hardware tryboot (mailbox tag
 // 0x00038064 + SD:/tryboot.txt + CBcmWatchdog::Restart(0)).
 //
@@ -522,8 +522,8 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
   case BM_TARGET_BM2600PAD: msg = "Booting Atari 2600 VCS (BM2600Pad / Stella)..."; break;
-  case BM_TARGET_BMFBNEO:    msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
-  case BM_TARGET_BMMAME2003: msg = "Booting MAME 2003 Arcade (BMMAME2003)..."; break;
+  case BM_TARGET_BMFBNEO:     msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
+  case BM_TARGET_BMFBNEOFULL: msg = "Booting FinalBurn Neo Full (BMFBNeoFull)..."; break;
   default: break;
   }
   Render(-1.0, msg, false);
@@ -677,7 +677,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "4. COLECOVISION          (BMColeco)",
       "5. ATARI 2600 VCS        (BM2600Pad)",
       "6. FINALBURN NEO ARCADE  (BMFBNeo)",
-      "7. MAME 2003 ARCADE      (BMMAME2003)",
+      "7. FINALBURN NEO FULL    (BMFBNeoFull)",
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
@@ -686,7 +686,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
       "Stella + GPIO/4-Paddles | SD:/atari2600/{roms,states}",
       "FBNeo Arcade (CPS/NeoGeo/80s-90s) | SD:/fbneo/{roms,bios}",
-      "MAME 0.78 Arcade (4,700+ sets) | SD:/mame2003/{roms,bios}",
+      "FBNeo Full Romset (Arcade+Consoles) | SD:/fbneofull/",
   };
 
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
@@ -931,7 +931,7 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_1 + 5:
     case K_KP_6:       return NavBootFBNeo;
     case K_1 + 6:
-    case K_KP_7:       return NavBootMame2003;
+    case K_KP_7:       return NavBootFBNeoFull;
     case K_POWER:      return NavPowerOff;
     default:           return NavNone;
     }
@@ -1082,9 +1082,9 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
         if (!LaunchTarget(BM_TARGET_BMFBNEO, status_msg, sizeof status_msg))
           status_err = true;
         break;
-      case NavBootMame2003:
-        m_nSelected = BM_TARGET_BMMAME2003;
-        if (!LaunchTarget(BM_TARGET_BMMAME2003, status_msg, sizeof status_msg))
+      case NavBootFBNeoFull:
+        m_nSelected = BM_TARGET_BMFBNEOFULL;
+        if (!LaunchTarget(BM_TARGET_BMFBNEOFULL, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavPowerOff:

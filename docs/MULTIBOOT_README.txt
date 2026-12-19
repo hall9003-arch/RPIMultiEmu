@@ -1,6 +1,6 @@
 RPIMultiEmu — Bare-Metal Multi-Boot SD Card (Pi 5)
 ==================================================
-Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Arcade (BMFBNeo) + MAME 2003 Arcade (BMMAME2003)
+Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Arcade (BMFBNeo) + FinalBurn Neo Full (BMFBNeoFull)
 
 Quick Start
 -----------
@@ -51,12 +51,16 @@ Per-System Subdirectory Layout
     /fbneo/states/         Save states (.s0 - .s9)
     /fbneo/saves/          Arcade NVRAM, EEPROM, and high scores
 
-- MAME 2003 Arcade (BMMAME2003 / libretro MAME 0.78):
-    /mame2003/roms/        Arcade ROM sets: .zip (MAME 0.78 reference set)
-    /mame2003/bios/        Shared BIOS archives (neogeo.zip, pgm.zip, stvbios.zip...)
-                           Optional: /mame2003/bios/mame2003/{samples,artwork,hiscore.dat}
-    /mame2003/states/      Save states (.s0 - .s9)
-    /mame2003/saves/       Arcade NVRAM, configs, and high scores
+- FinalBurn Neo Full Romset (BMFBNeoFull / libretro FBNeo Full):
+    /fbneofull/roms/       Full FBNeo romset: .zip .7z .chd .cue .ccd .m3u
+                           (Arcade + console subfolders: megadrive, s32x, segacd,
+                            sms, gamegear, sg1000, nes, fds, snes, gba, pce, tg16,
+                            sgx, pcecd, neocd, ngp, coleco, msx, spectrum, channelf,
+                            astrocade, atari2600 — or prefixed zips like md_*.zip)
+    /fbneofull/bios/       Shared arcade & console BIOS archives (neogeo.zip, pgm.zip,
+                           neocdz.zip, pce_scdsys.zip, segacd.zip, fdsbios.zip...)
+    /fbneofull/states/     Save states (.s0 - .s9)
+    /fbneofull/saves/      NVRAM, EEPROM, SRAM, and high scores
 
 Boot Menu Controls
 ------------------
@@ -95,30 +99,17 @@ Atari 2600 (BM2600Pad / Stella) Controls
                    paddles are not active)
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
 
-FinalBurn Neo Arcade (BMFBNeo) Controls
----------------------------------------
+FinalBurn Neo (BMFBNeo & BMFBNeoFull) Controls
+----------------------------------------------
 - OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
 - Player 1:        Arrows, Z/Space/LCtrl (Btn 1), X/LAlt (Btn 2),
                    A/LShift (Btn 3), S (Btn 4), Q (Btn 5), W (Btn 6)
-                   5/RShift (Coin), 1/Enter (Start), 6/2 (P2 Coin/Start)
-                   Gamepad (P1-P4): D-Pad, A/B/X/Y/L/R (6-Button Arcade),
-                                    Select (Coin), Start (Start)
-- Service / Test:  F2 (Keyboard) or Hold Start (when enabled in Arcade Options)
+                   5/RShift (Coin/Select), 1/Enter (Start), 6/2 (P2 Coin/Start)
+                   Gamepad (P1-P4): D-Pad, A/B/X/Y/L/R (+ L2/R2/L3/R3 in Full),
+                                    Select (Coin/Select), Start (Start)
+- Service / Test:  F2 (Keyboard) or Hold Start (when enabled in Options)
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L | F3 (Reset)
 - Trackball/Gun:   USB Mouse movement + Left/Right Click
-
-MAME 2003 Arcade (BMMAME2003) Controls
---------------------------------------
-- OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
-- MAME Menu/DIPs:  Tab (Keyboard) or Arcade Options -> MAME Menu (DIPs)
-- Player 1:        Arrows, Z/Space/LCtrl (Btn 1), X/LAlt (Btn 2),
-                   A/LShift (Btn 3), S (Btn 4), Q (Btn 5), W (Btn 6)
-                   5/RShift (Coin), 1/Enter (Start), 6/2 (P2 Coin/Start)
-                   Gamepad (P1-P4): D-Pad, A/B/X/Y/L/R (6-Button Arcade),
-                                    Select (Coin), Start (Start)
-- Service / Test:  F2 (Keyboard) / 9 (Service)
-- Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L | F3 (Reset)
-- Trackball/Dial:  USB Mouse movement + Left/Right Click
 
 How Multi-Boot Works
 --------------------
@@ -130,7 +121,7 @@ hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
   - bmc64-rpi5.img      (cmdline-bmc64.txt)
   - bmcoleco-rpi5.img   (cmdline-bmcoleco.txt)
   - bm2600pad-rpi5.img  (cmdline-bm2600pad.txt)
-  - bmfbneo-rpi5.img    (cmdline-bmfbneo.txt)
-  - bmmame2003-rpi5.img (cmdline-bmmame2003.txt)
+  - bmfbneo-rpi5.img     (cmdline-bmfbneo.txt)
+  - bmfbneofull-rpi5.img (cmdline-bmfbneofull.txt)
 Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

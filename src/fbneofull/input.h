@@ -1,5 +1,5 @@
 /*
- * input.h - BMMAME2003 input mapping (6-button arcade gamepads, keyboard, GPIO, mouse).
+ * input.h - BMFBNeoFull input mapping (gamepads, keyboard, GPIO, mouse).
  *
  * Part of the RPIMultiEmu project.
  *
@@ -17,8 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef BMMAME2003_INPUT_H_
-#define BMMAME2003_INPUT_H_
+#ifndef BMFBNEOFULL_INPUT_H_
+#define BMFBNEOFULL_INPUT_H_
 
 #include <stdint.h>
 
@@ -26,39 +26,39 @@
 extern "C" {
 #endif
 
-enum bmmame2003_nav {
-	BMMAME_NAV_NONE = 0,
-	BMMAME_NAV_UP,
-	BMMAME_NAV_DOWN,
-	BMMAME_NAV_LEFT,
-	BMMAME_NAV_RIGHT,
-	BMMAME_NAV_ACCEPT,
-	BMMAME_NAV_BACK,
-	BMMAME_NAV_PGUP,
-	BMMAME_NAV_PGDN
+enum bmfbneofull_nav {
+	BMFBF_NAV_NONE = 0,
+	BMFBF_NAV_UP,
+	BMFBF_NAV_DOWN,
+	BMFBF_NAV_LEFT,
+	BMFBF_NAV_RIGHT,
+	BMFBF_NAV_ACCEPT,
+	BMFBF_NAV_BACK,
+	BMFBF_NAV_PGUP,
+	BMFBF_NAV_PGDN
 };
 
-void bmmame2003_input_init(void);
-void bmmame2003_input_poll_frame(int osd_open);
+void bmfbneofull_input_init(void);
+void bmfbneofull_input_poll_frame(int osd_open);
 
 /* Libretro input query callbacks */
-int16_t bmmame2003_input_state(unsigned port, unsigned device, unsigned index,
-                               unsigned id);
+int16_t bmfbneofull_input_state(unsigned port, unsigned device, unsigned index,
+                                unsigned id);
 
 /* One-shot hotkey requests polled by main loop */
-int bmmame2003_input_take_osd_toggle(void);
-int bmmame2003_input_take_quick_save(void);
-int bmmame2003_input_take_quick_load(void);
-int bmmame2003_input_take_reset(void);
+int bmfbneofull_input_take_osd_toggle(void);
+int bmfbneofull_input_take_quick_save(void);
+int bmfbneofull_input_take_quick_load(void);
+int bmfbneofull_input_take_reset(void);
 
 /* Inject a virtual coin press (from OSD) */
-void bmmame2003_input_inject_coin(int player);
+void bmfbneofull_input_inject_coin(int player);
 
 /* OSD navigation poll */
-enum bmmame2003_nav bmmame2003_input_poll_nav(void);
+enum bmfbneofull_nav bmfbneofull_input_poll_nav(void);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* BMMAME2003_INPUT_H_ */
+#endif /* BMFBNEOFULL_INPUT_H_ */

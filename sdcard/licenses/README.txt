@@ -44,12 +44,10 @@ Emulator Cores
   RP2040-Zero 4-paddle support:
   GNU GPL v2.0 (Stella.txt, GPL-2.0.txt)
   Uses miniz (Rich Geldreich / RAD Game Tools / Valve Software, MIT; miniz.txt)
-- BMFBNeo — FinalBurn Neo arcade emulator core (libretro/FBNeo by the
-  FinalBurn Neo Team, incorporating MAME CPU/sound cores and drivers):
+- BMFBNeo & BMFBNeoFull — FinalBurn Neo arcade & full-romset emulator cores
+  (libretro/FBNeo by the FinalBurn Neo Team, incorporating MAME CPU/sound cores
+  and drivers):
   Non-commercial FBNeo / MAME license (see FBNeo.txt)
-- BMMAME2003 — MAME 2003 (0.78) arcade emulator core (libretro/mame2003-libretro
-  by Nicola Salmoria, The MAME Team, and the Libretro MAME 2003 Team):
-  Non-commercial MAME 0.78 license (see MAME2003.txt)
 
 Corresponding Source Code
 -------------------------
@@ -61,5 +59,4 @@ Upstream sources for multi-boot external kernels:
   - BM800Pad: https://github.com/hall9003-arch/BM800Pad
   - BMC64:    https://github.com/randyrossi/bmc64
   - FBNeo:    https://github.com/libretro/FBNeo
-  - MAME2003: https://github.com/libretro/mame2003-libretro
   - Circle:   https://github.com/smuehlst/circle-stdlib

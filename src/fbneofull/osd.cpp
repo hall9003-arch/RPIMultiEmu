@@ -1,5 +1,5 @@
 /*
- * osd.cpp - RGB565 on-screen menu and SD/USB arcade ROM browser for BMMAME2003.
+ * osd.cpp - RGB565 on-screen menu and SD/USB full-romset browser for BMFBNeoFull.
  *
  * Part of the RPIMultiEmu project.
  *
@@ -18,7 +18,7 @@
  */
 
 #include "osd.h"
-#include "bmmame2003.h"
+#include "bmfbneofull.h"
 #include "input.h"
 #include "../host.h"
 
@@ -85,8 +85,8 @@ static const uint8_t font8x8[95][8] = {
 
 static const uint16_t COL_BG       = RGB565(12, 16, 30);
 static const uint16_t COL_PANEL    = RGB565(20, 26, 46);
-static const uint16_t COL_BORDER   = RGB565(90, 130, 210);
-static const uint16_t COL_HEADER   = RGB565(32, 96, 176);
+static const uint16_t COL_BORDER   = RGB565(120, 110, 220);
+static const uint16_t COL_HEADER   = RGB565(96, 48, 176);
 static const uint16_t COL_SELECT   = RGB565(220, 140, 24);
 static const uint16_t COL_TEXT     = RGB565(240, 244, 255);
 static const uint16_t COL_TEXT_SEL = RGB565(12, 14, 24);
@@ -103,7 +103,7 @@ enum osd_page {
 	PAGE_SYSTEM
 };
 
-#define MAX_ENTRIES  1024
+#define MAX_ENTRIES  32768
 #define NAME_MAX_LEN 96
 #define VISIBLE_ROWS 16
 
@@ -117,8 +117,9 @@ static enum osd_page cur_page = PAGE_MAIN;
 static int cur_sel = 0;
 static int browse_scroll = 0;
 static int browser_loaded = 0;
-static char browse_dir[256] = "/mame2003/roms";
-static struct dir_entry entries[MAX_ENTRIES];
+static char browse_dir[256] = "/fbneofull/roms";
+static struct dir_entry *entries = NULL;
+static int entry_cap = 0;
 static int entry_count = 0;
 static char status_banner[80] = "";
 
@@ -167,8 +168,8 @@ static void draw_text(uint16_t *fb, int pitch, int w, int h,
 	}
 }
 
-void bmmame2003_osd_draw_toast(uint16_t *fb, int pitch_pixels, int view_w,
-                               int view_h, const char *text)
+void bmfbneofull_osd_draw_toast(uint16_t *fb, int pitch_pixels, int view_w,
+                                int view_h, const char *text)
 {
 	if (!text || !*text || view_w < 64 || view_h < 32)
 		return;
@@ -185,23 +186,27 @@ void bmmame2003_osd_draw_toast(uint16_t *fb, int pitch_pixels, int view_w,
 	draw_text(fb, pitch_pixels, view_w, view_h, bx + 5, by + 3, text, COL_TEXT, len);
 }
 
-static int is_arcade_rom_ext(const char *name)
+static int is_fbneo_rom_ext(const char *name)
 {
 	const char *dot = strrchr(name, '.');
 	if (!dot) return 0;
-	return strcasecmp(dot, ".zip") == 0;
+	return strcasecmp(dot, ".zip") == 0 ||
+	       strcasecmp(dot, ".7z")  == 0 ||
+	       strcasecmp(dot, ".cue") == 0 ||
+	       strcasecmp(dot, ".ccd") == 0 ||
+	       strcasecmp(dot, ".chd") == 0 ||
+	       strcasecmp(dot, ".m3u") == 0;
 }
 
 static int is_bios_only_zip(const char *name)
 {
 	static const char *const bios_zips[] = {
-		"neogeo.zip", "pgm.zip", "qsound.zip", "qsound_hle.zip",
+		"neogeo.zip", "neocdz.zip", "pgm.zip", "qsound.zip", "qsound_hle.zip",
 		"skns.zip", "decocass.zip", "isgsm.zip", "midssio.zip",
-		"stvbios.zip", "playch10.zip", "nss.zip", "megaplay.zip",
-		"megatech.zip", "cvs.zip", "acpsx.zip", "cpzn1.zip",
-		"cpzn2.zip", "taitofx1.zip", "tps.zip", "konamigx.zip",
+		"namcoc69.zip", "namcoc70.zip", "namcoc75.zip", "nmk004.zip",
 		"ym2608.zip", "cchip.zip", "bubsys.zip", "hng64.zip",
-		"macsbios.zip", "neocdz.zip",
+		"coleco.zip", "fdsbios.zip", "msx.zip", "channelf.zip",
+		"spec128.zip", "spec48k.zip", "ngp.zip", "gbabios.zip",
 		NULL
 	};
 	for (int i = 0; bios_zips[i]; i++) {
@@ -226,6 +231,17 @@ static void add_entry(const char *name, int is_dir)
 {
 	if (entry_count >= MAX_ENTRIES)
 		return;
+	if (entry_count >= entry_cap) {
+		int next_cap = entry_cap > 0 ? entry_cap * 2 : 1024;
+		if (next_cap > MAX_ENTRIES)
+			next_cap = MAX_ENTRIES;
+		struct dir_entry *next = (struct dir_entry *)realloc(
+			entries, (size_t)next_cap * sizeof(struct dir_entry));
+		if (!next)
+			return;
+		entries = next;
+		entry_cap = next_cap;
+	}
 	snprintf(entries[entry_count].name, NAME_MAX_LEN, "%.95s", name);
 	entries[entry_count].is_dir = is_dir;
 	entry_count++;
@@ -237,13 +253,13 @@ static void scan_directory(void)
 	cur_sel = 0;
 	browse_scroll = 0;
 
-	/* Allow switching to USB drives from root or /mame2003/roms */
+	/* Allow switching to USB drives from root or /fbneofull/roms */
 	if (strcmp(browse_dir, "/") != 0 && strcmp(browse_dir, "SD:/") != 0)
 		add_entry("..", 1);
 
 	DIR *d = opendir(browse_dir);
 	if (!d) {
-		if (strcmp(browse_dir, "/mame2003/roms") == 0) {
+		if (strcmp(browse_dir, "/fbneofull/roms") == 0) {
 			strcpy(browse_dir, "/");
 			d = opendir(browse_dir);
 		}
@@ -269,7 +285,7 @@ static void scan_directory(void)
 
 		if (is_dir) {
 			add_entry(de->d_name, 1);
-		} else if (is_arcade_rom_ext(de->d_name) && !is_bios_only_zip(de->d_name)) {
+		} else if (is_fbneo_rom_ext(de->d_name) && !is_bios_only_zip(de->d_name)) {
 			add_entry(de->d_name, 0);
 		}
 	}
@@ -290,63 +306,63 @@ static void scan_directory(void)
 	browser_loaded = 1;
 }
 
-void bmmame2003_osd_init(void)
+void bmfbneofull_osd_init(void)
 {
 	osd_open = 0;
 	cur_page = PAGE_MAIN;
 	cur_sel = 0;
 	browser_loaded = 0;
-	strcpy(browse_dir, "/mame2003/roms");
+	strcpy(browse_dir, "/fbneofull/roms");
 	status_banner[0] = '\0';
 }
 
-void bmmame2003_osd_open(void)
+void bmfbneofull_osd_open(void)
 {
 	osd_open = 1;
 	cur_page = PAGE_MAIN;
 	cur_sel = 0;
 	status_banner[0] = '\0';
-	bmmame2003_set_osd_mode(1);
+	bmfbneofull_set_osd_mode(1);
 }
 
-void bmmame2003_osd_close(void)
+void bmfbneofull_osd_close(void)
 {
-	if (!bmmame2003_is_loaded())
+	if (!bmfbneofull_is_loaded())
 		return;
 	osd_open = 0;
-	bmmame2003_set_osd_mode(0);
+	bmfbneofull_set_osd_mode(0);
 }
 
-int bmmame2003_osd_is_open(void)
+int bmfbneofull_osd_is_open(void)
 {
 	return osd_open;
 }
 
 static int main_item_count(void)
 {
-	return bmmame2003_is_loaded() ? 10 : 5;
+	return bmfbneofull_is_loaded() ? 10 : 5;
 }
 
-static void handle_main_action(enum bmmame2003_nav nav)
+static void handle_main_action(enum bmfbneofull_nav nav)
 {
-	int loaded = bmmame2003_is_loaded();
+	int loaded = bmfbneofull_is_loaded();
 	int count = main_item_count();
 
-	if (nav == BMMAME_NAV_UP) {
+	if (nav == BMFBF_NAV_UP) {
 		cur_sel = (cur_sel + count - 1) % count;
 		return;
 	}
-	if (nav == BMMAME_NAV_DOWN) {
+	if (nav == BMFBF_NAV_DOWN) {
 		cur_sel = (cur_sel + 1) % count;
 		return;
 	}
-	if (nav == BMMAME_NAV_BACK) {
-		if (loaded) bmmame2003_osd_close();
+	if (nav == BMFBF_NAV_BACK) {
+		if (loaded) bmfbneofull_osd_close();
 		return;
 	}
 
 	if (!loaded) {
-		if (nav != BMMAME_NAV_ACCEPT) return;
+		if (nav != BMFBF_NAV_ACCEPT) return;
 		switch (cur_sel) {
 		case 0: cur_page = PAGE_BROWSER; scan_directory(); break;
 		case 1: cur_page = PAGE_ARCADE;  cur_sel = 0; break;
@@ -357,59 +373,47 @@ static void handle_main_action(enum bmmame2003_nav nav)
 		return;
 	}
 
-	/* Loaded main menu:
-	 * 0: Resume Game
-	 * 1: Load Arcade ROM...
-	 * 2: Insert Coin (P1)
-	 * 3: Save State (Slot N)
-	 * 4: Load State (Slot N)
-	 * 5: Reset Game
-	 * 6: Arcade Options
-	 * 7: Video & CRT
-	 * 8: Audio
-	 * 9: System
-	 */
 	if (cur_sel == 3 || cur_sel == 4) {
-		if (nav == BMMAME_NAV_LEFT) {
-			bmmame_cfg.state_slot = (bmmame_cfg.state_slot + 9) % 10;
+		if (nav == BMFBF_NAV_LEFT) {
+			bmfbf_cfg.state_slot = (bmfbf_cfg.state_slot + 9) % 10;
 			return;
 		}
-		if (nav == BMMAME_NAV_RIGHT) {
-			bmmame_cfg.state_slot = (bmmame_cfg.state_slot + 1) % 10;
+		if (nav == BMFBF_NAV_RIGHT) {
+			bmfbf_cfg.state_slot = (bmfbf_cfg.state_slot + 1) % 10;
 			return;
 		}
 	}
-	if (nav != BMMAME_NAV_ACCEPT) return;
+	if (nav != BMFBF_NAV_ACCEPT) return;
 
 	switch (cur_sel) {
-	case 0: bmmame2003_osd_close(); break;
+	case 0: bmfbneofull_osd_close(); break;
 	case 1: cur_page = PAGE_BROWSER; scan_directory(); break;
 	case 2:
-		bmmame2003_input_inject_coin(0);
-		bmmame2003_osd_close();
-		bmmame2003_show_toast("Coin Inserted (P1)");
+		bmfbneofull_input_inject_coin(0);
+		bmfbneofull_osd_close();
+		bmfbneofull_show_toast("Coin Inserted (P1)");
 		break;
 	case 3:
-		if (bmmame2003_save_state(bmmame_cfg.state_slot)) {
+		if (bmfbneofull_save_state(bmfbf_cfg.state_slot)) {
 			snprintf(status_banner, sizeof(status_banner),
-			         "Saved state slot %d", bmmame_cfg.state_slot);
+			         "Saved state slot %d", bmfbf_cfg.state_slot);
 		} else {
 			snprintf(status_banner, sizeof(status_banner),
-			         "Save state not supported / failed");
+			         "Save state failed");
 		}
 		break;
 	case 4:
-		if (bmmame2003_load_state(bmmame_cfg.state_slot)) {
-			bmmame2003_osd_close();
-			bmmame2003_show_toast("State Loaded");
+		if (bmfbneofull_load_state(bmfbf_cfg.state_slot)) {
+			bmfbneofull_osd_close();
+			bmfbneofull_show_toast("State Loaded");
 		} else {
 			snprintf(status_banner, sizeof(status_banner),
-			         "No state in slot %d", bmmame_cfg.state_slot);
+			         "No state in slot %d", bmfbf_cfg.state_slot);
 		}
 		break;
 	case 5:
-		bmmame2003_reset();
-		bmmame2003_osd_close();
+		bmfbneofull_reset();
+		bmfbneofull_osd_close();
 		break;
 	case 6: cur_page = PAGE_ARCADE; cur_sel = 0; break;
 	case 7: cur_page = PAGE_VIDEO;  cur_sel = 0; break;
@@ -418,26 +422,26 @@ static void handle_main_action(enum bmmame2003_nav nav)
 	}
 }
 
-static void handle_browser_action(enum bmmame2003_nav nav)
+static void handle_browser_action(enum bmfbneofull_nav nav)
 {
-	if (nav == BMMAME_NAV_BACK) {
+	if (nav == BMFBF_NAV_BACK) {
 		cur_page = PAGE_MAIN;
 		cur_sel = 0;
 		return;
 	}
-	if (entry_count == 0)
+	if (entry_count == 0 || !entries)
 		return;
-	if (nav == BMMAME_NAV_UP) {
+	if (nav == BMFBF_NAV_UP) {
 		cur_sel = (cur_sel + entry_count - 1) % entry_count;
-	} else if (nav == BMMAME_NAV_DOWN) {
+	} else if (nav == BMFBF_NAV_DOWN) {
 		cur_sel = (cur_sel + 1) % entry_count;
-	} else if (nav == BMMAME_NAV_PGUP || nav == BMMAME_NAV_LEFT) {
+	} else if (nav == BMFBF_NAV_PGUP || nav == BMFBF_NAV_LEFT) {
 		cur_sel -= VISIBLE_ROWS;
 		if (cur_sel < 0) cur_sel = 0;
-	} else if (nav == BMMAME_NAV_PGDN || nav == BMMAME_NAV_RIGHT) {
+	} else if (nav == BMFBF_NAV_PGDN || nav == BMFBF_NAV_RIGHT) {
 		cur_sel += VISIBLE_ROWS;
 		if (cur_sel >= entry_count) cur_sel = entry_count - 1;
-	} else if (nav == BMMAME_NAV_ACCEPT) {
+	} else if (nav == BMFBF_NAV_ACCEPT) {
 		const struct dir_entry *e = &entries[cur_sel];
 		if (e->is_dir) {
 			if (strcmp(e->name, "..") == 0) {
@@ -468,12 +472,12 @@ static void handle_browser_action(enum bmmame2003_nav nav)
 			else
 				snprintf(full, sizeof(full), "%.255s/%.95s", browse_dir, e->name);
 
-			if (bmmame2003_load_rom(full)) {
+			if (bmfbneofull_load_rom(full)) {
 				osd_open = 0;
-				bmmame2003_set_osd_mode(0);
+				bmfbneofull_set_osd_mode(0);
 			} else {
 				snprintf(status_banner, sizeof(status_banner),
-				         "Failed to load (need MAME 0.78 set/BIOS)");
+				         "Failed to load (missing BIOS/parent?)");
 			}
 			return;
 		}
@@ -485,56 +489,46 @@ static void handle_browser_action(enum bmmame2003_nav nav)
 		browse_scroll = cur_sel - VISIBLE_ROWS + 1;
 }
 
-static void handle_arcade_action(enum bmmame2003_nav nav)
+static void handle_arcade_action(enum bmfbneofull_nav nav)
 {
-	const int count = 7;
-	if (nav == BMMAME_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
-	if (nav == BMMAME_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
-	if (nav == BMMAME_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
-	int delta = (nav == BMMAME_NAV_LEFT) ? -1 : (nav == BMMAME_NAV_RIGHT || nav == BMMAME_NAV_ACCEPT) ? 1 : 0;
+	const int count = 5;
+	if (nav == BMFBF_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
+	if (nav == BMFBF_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
+	if (nav == BMFBF_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
+	int delta = (nav == BMFBF_NAV_LEFT) ? -1 : (nav == BMFBF_NAV_RIGHT || nav == BMFBF_NAV_ACCEPT) ? 1 : 0;
 	if (!delta) return;
 
 	switch (cur_sel) {
 	case 0:
-		bmmame_cfg.tate_mode = (bmmame_cfg.tate_mode + 3 + delta) % 3;
-		bmmame2003_mark_options_dirty();
+		bmfbf_cfg.tate_mode = (bmfbf_cfg.tate_mode + 3 + delta) % 3;
+		bmfbneofull_mark_options_dirty();
 		break;
 	case 1:
-		bmmame_cfg.skip_disclaimer = !bmmame_cfg.skip_disclaimer;
-		bmmame2003_mark_options_dirty();
+		bmfbf_cfg.neogeo_mode = (bmfbf_cfg.neogeo_mode + 3 + delta) % 3;
+		bmfbneofull_mark_options_dirty();
+		snprintf(status_banner, sizeof(status_banner), "Neo Geo mode applies on reload/reset");
 		break;
 	case 2:
-		bmmame_cfg.neogeo_bios = (bmmame_cfg.neogeo_bios + BMMAME2003_NEO_COUNT + delta) % BMMAME2003_NEO_COUNT;
-		bmmame2003_mark_options_dirty();
-		snprintf(status_banner, sizeof(status_banner), "Neo Geo BIOS applies on ROM reload");
+		bmfbf_cfg.diag_input = !bmfbf_cfg.diag_input;
+		bmfbneofull_mark_options_dirty();
 		break;
 	case 3:
-		bmmame_cfg.four_way = !bmmame_cfg.four_way;
-		bmmame2003_mark_options_dirty();
+		bmfbf_cfg.swap_ports = !bmfbf_cfg.swap_ports;
 		break;
 	case 4:
-		bmmame_cfg.mame_menu = !bmmame_cfg.mame_menu;
-		bmmame2003_mark_options_dirty();
-		if (bmmame_cfg.mame_menu && bmmame2003_is_loaded())
-			bmmame2003_osd_close();
-		break;
-	case 5:
-		bmmame_cfg.swap_ports = !bmmame_cfg.swap_ports;
-		break;
-	case 6:
-		if (nav == BMMAME_NAV_ACCEPT) { cur_page = PAGE_MAIN; cur_sel = 0; }
+		if (nav == BMFBF_NAV_ACCEPT) { cur_page = PAGE_MAIN; cur_sel = 0; }
 		break;
 	}
 }
 
-static void handle_video_action(enum bmmame2003_nav nav)
+static void handle_video_action(enum bmfbneofull_nav nav)
 {
 	int has_res = host_display_resolution_choice();
 	int count = has_res ? 5 : 4;
-	if (nav == BMMAME_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
-	if (nav == BMMAME_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
-	if (nav == BMMAME_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
-	if (nav != BMMAME_NAV_LEFT && nav != BMMAME_NAV_RIGHT && nav != BMMAME_NAV_ACCEPT) return;
+	if (nav == BMFBF_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
+	if (nav == BMFBF_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
+	if (nav == BMFBF_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
+	if (nav != BMFBF_NAV_LEFT && nav != BMFBF_NAV_RIGHT && nav != BMFBF_NAV_ACCEPT) return;
 
 	int idx = cur_sel;
 	if (idx == 0) {
@@ -558,52 +552,52 @@ static void handle_video_action(enum bmmame2003_nav nav)
 		else
 			host_option_set("resolution", "auto");
 		snprintf(status_banner, sizeof(status_banner), "Save & Reboot to apply resolution");
-	} else if (nav == BMMAME_NAV_ACCEPT) {
+	} else if (nav == BMFBF_NAV_ACCEPT) {
 		cur_page = PAGE_MAIN;
 		cur_sel = 0;
 	}
 }
 
-static void handle_audio_action(enum bmmame2003_nav nav)
+static void handle_audio_action(enum bmfbneofull_nav nav)
 {
 	const int count = 3;
-	if (nav == BMMAME_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
-	if (nav == BMMAME_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
-	if (nav == BMMAME_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
+	if (nav == BMFBF_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
+	if (nav == BMFBF_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
+	if (nav == BMFBF_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
 
-	if (cur_sel == 0 && (nav == BMMAME_NAV_LEFT || nav == BMMAME_NAV_RIGHT)) {
+	if (cur_sel == 0 && (nav == BMFBF_NAV_LEFT || nav == BMFBF_NAV_RIGHT)) {
 		int vol = host_option_int("volume", 100);
-		vol += (nav == BMMAME_NAV_RIGHT) ? 10 : -10;
+		vol += (nav == BMFBF_NAV_RIGHT) ? 10 : -10;
 		if (vol < 0) vol = 0;
 		if (vol > 100) vol = 100;
 		char buf[16];
 		snprintf(buf, sizeof(buf), "%d", vol);
 		host_option_set("volume", buf);
 		snprintf(status_banner, sizeof(status_banner), "Save & Reboot for volume %d%%", vol);
-	} else if (cur_sel == 1 && (nav == BMMAME_NAV_LEFT || nav == BMMAME_NAV_RIGHT || nav == BMMAME_NAV_ACCEPT)) {
+	} else if (cur_sel == 1 && (nav == BMFBF_NAV_LEFT || nav == BMFBF_NAV_RIGHT || nav == BMFBF_NAV_ACCEPT)) {
 		const char *cur = host_option("audio_out", "auto");
 		if (strcmp(cur, "auto") == 0) host_option_set("audio_out", "hdmi");
 		else if (strcmp(cur, "hdmi") == 0) host_option_set("audio_out", "analog");
 		else host_option_set("audio_out", "auto");
 		snprintf(status_banner, sizeof(status_banner), "Save & Reboot to switch audio out");
-	} else if (cur_sel == 2 && nav == BMMAME_NAV_ACCEPT) {
+	} else if (cur_sel == 2 && nav == BMFBF_NAV_ACCEPT) {
 		cur_page = PAGE_MAIN;
 		cur_sel = 0;
 	}
 }
 
-static void handle_system_action(enum bmmame2003_nav nav)
+static void handle_system_action(enum bmfbneofull_nav nav)
 {
 	const int count = 4;
-	if (nav == BMMAME_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
-	if (nav == BMMAME_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
-	if (nav == BMMAME_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
-	if (nav != BMMAME_NAV_ACCEPT) return;
+	if (nav == BMFBF_NAV_BACK) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
+	if (nav == BMFBF_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
+	if (nav == BMFBF_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
+	if (nav != BMFBF_NAV_ACCEPT) return;
 
 	switch (cur_sel) {
 	case 0:
-		bmmame2003_config_save();
-		snprintf(status_banner, sizeof(status_banner), "Settings saved to SD:/bmmame2003.cfg");
+		bmfbneofull_config_save();
+		snprintf(status_banner, sizeof(status_banner), "Settings saved to SD:/bmfbneofull.cfg");
 		break;
 	case 1:
 		host_reboot();
@@ -623,21 +617,21 @@ static void draw_menu_row(uint16_t *fb, int pitch, int row_idx,
 {
 	int y = 34 + row_idx * 14;
 	if (selected)
-		fill_rect(fb, pitch, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 12, y - 2, 296, 12, COL_SELECT);
+		fill_rect(fb, pitch, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 12, y - 2, 296, 12, COL_SELECT);
 	uint16_t fg = selected ? COL_TEXT_SEL : COL_TEXT;
 	uint16_t vfg = selected ? COL_TEXT_SEL : COL_ACCENT;
-	draw_text(fb, pitch, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, y, label, fg, 24);
+	draw_text(fb, pitch, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, y, label, fg, 24);
 	if (val && *val) {
 		int vlen = (int)strlen(val);
 		if (vlen > 14) vlen = 14;
-		draw_text(fb, pitch, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 304 - vlen * 8, y, val, vfg, vlen);
+		draw_text(fb, pitch, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 304 - vlen * 8, y, val, vfg, vlen);
 	}
 }
 
-void bmmame2003_osd_frame(uint16_t *fb, int pitch_pixels)
+void bmfbneofull_osd_frame(uint16_t *fb, int pitch_pixels)
 {
-	enum bmmame2003_nav nav = bmmame2003_input_poll_nav();
-	if (nav != BMMAME_NAV_NONE) {
+	enum bmfbneofull_nav nav = bmfbneofull_input_poll_nav();
+	if (nav != BMFBF_NAV_NONE) {
 		switch (cur_page) {
 		case PAGE_MAIN:    handle_main_action(nav); break;
 		case PAGE_BROWSER: handle_browser_action(nav); break;
@@ -652,78 +646,74 @@ void bmmame2003_osd_frame(uint16_t *fb, int pitch_pixels)
 		return;
 
 	/* Background & Header */
-	fill_rect(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 0, 0, BMMAME2003_OSD_W, BMMAME2003_OSD_H, COL_BG);
-	fill_rect(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 0, 0, BMMAME2003_OSD_W, 20, COL_HEADER);
-	draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 8, 6,
-	          "BMMAME2003  -  MAME 2003 (0.78)", COL_TEXT, 38);
+	fill_rect(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 0, 0, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, COL_BG);
+	fill_rect(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 0, 0, BMFBNEOFULL_OSD_W, 20, COL_HEADER);
+	draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 8, 6,
+	          "BMFBNeoFull - FBNeo Full Romset", COL_TEXT, 38);
 
 	/* Inner frame */
-	fill_rect(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 8, 24, 304, 186, COL_PANEL);
+	fill_rect(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 8, 24, 304, 186, COL_PANEL);
 
 	if (cur_page == PAGE_MAIN) {
-		int loaded = bmmame2003_is_loaded();
+		int loaded = bmfbneofull_is_loaded();
 		if (!loaded) {
-			draw_menu_row(fb, pitch_pixels, 0, "Load Arcade ROM...", "/mame2003/roms", cur_sel == 0);
-			draw_menu_row(fb, pitch_pixels, 1, "Arcade Options", ">", cur_sel == 1);
+			draw_menu_row(fb, pitch_pixels, 0, "Load ROM / ISO...", "/fbneofull", cur_sel == 0);
+			draw_menu_row(fb, pitch_pixels, 1, "Core Options", ">", cur_sel == 1);
 			draw_menu_row(fb, pitch_pixels, 2, "Video & CRT", ">", cur_sel == 2);
 			draw_menu_row(fb, pitch_pixels, 3, "Audio", ">", cur_sel == 3);
 			draw_menu_row(fb, pitch_pixels, 4, "System (Reboot / Power)", ">", cur_sel == 4);
 
-			draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, 124,
-			          "ROMs: /mame2003/roms (MAME 0.78 .zip)", COL_DIM, 36);
-			draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, 136,
-			          "BIOS: /mame2003/bios (neogeo.zip...)", COL_DIM, 36);
-			draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, 152,
+			draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, 124,
+			          "ROMs: /fbneofull/roms (zip 7z chd)", COL_DIM, 36);
+			draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, 136,
+			          "BIOS: /fbneofull/bios (neogeo...)", COL_DIM, 36);
+			draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, 152,
 			          "Pad: Select=Coin  Start=Start", COL_DIM, 36);
-			draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, 164,
-			          "OSD: F1/Esc/Home | MAME Menu: Tab", COL_DIM, 36);
+			draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, 164,
+			          "OSD: F1/Esc or Home / Sel+Start", COL_DIM, 36);
 		} else {
 			char slot_s[16];
-			snprintf(slot_s, sizeof(slot_s), "< Slot %d >", bmmame_cfg.state_slot);
+			snprintf(slot_s, sizeof(slot_s), "< Slot %d >", bmfbf_cfg.state_slot);
 			draw_menu_row(fb, pitch_pixels, 0, "Resume Game", "", cur_sel == 0);
-			draw_menu_row(fb, pitch_pixels, 1, "Load Arcade ROM...", ">", cur_sel == 1);
+			draw_menu_row(fb, pitch_pixels, 1, "Load ROM / ISO...", ">", cur_sel == 1);
 			draw_menu_row(fb, pitch_pixels, 2, "Insert Coin (P1)", "", cur_sel == 2);
 			draw_menu_row(fb, pitch_pixels, 3, "Save State", slot_s, cur_sel == 3);
 			draw_menu_row(fb, pitch_pixels, 4, "Load State", slot_s, cur_sel == 4);
 			draw_menu_row(fb, pitch_pixels, 5, "Reset Game", "", cur_sel == 5);
-			draw_menu_row(fb, pitch_pixels, 6, "Arcade Options", ">", cur_sel == 6);
+			draw_menu_row(fb, pitch_pixels, 6, "Core Options", ">", cur_sel == 6);
 			draw_menu_row(fb, pitch_pixels, 7, "Video & CRT", ">", cur_sel == 7);
 			draw_menu_row(fb, pitch_pixels, 8, "Audio", ">", cur_sel == 8);
 			draw_menu_row(fb, pitch_pixels, 9, "System", ">", cur_sel == 9);
 		}
 	} else if (cur_page == PAGE_BROWSER) {
-		draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 14, 27, browse_dir, COL_ACCENT, 36);
-		if (entry_count == 0) {
-			draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, 54,
-			          "No .zip ROMs found.", COL_DIM, 34);
+		draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 14, 27, browse_dir, COL_ACCENT, 36);
+		if (entry_count == 0 || !entries) {
+			draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, 54,
+			          "No .zip/.7z/.chd/.cue ROMs found.", COL_DIM, 34);
 		} else {
 			for (int i = 0; i < VISIBLE_ROWS && (browse_scroll + i) < entry_count; i++) {
 				int idx = browse_scroll + i;
 				int y = 40 + i * 10;
 				int sel = (idx == cur_sel);
 				if (sel)
-					fill_rect(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 12, y - 1, 296, 10, COL_SELECT);
+					fill_rect(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 12, y - 1, 296, 10, COL_SELECT);
 				char line[48];
 				if (entries[idx].is_dir)
 					snprintf(line, sizeof(line), "[%.34s]", entries[idx].name);
 				else
 					snprintf(line, sizeof(line), "%.36s", entries[idx].name);
-				draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 16, y,
+				draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 16, y,
 				          line, sel ? COL_TEXT_SEL : (entries[idx].is_dir ? COL_ACCENT : COL_TEXT), 36);
 			}
 		}
 	} else if (cur_page == PAGE_ARCADE) {
 		static const char *const tate_names[3] = { "Normal TV", "TATE 90 CW", "TATE 90 CCW" };
-		static const char *const neo_names[BMMAME2003_NEO_COUNT] = {
-			"Default", "Euro MVS", "US MVS", "Asia AES", "UniBIOS 3.3"
-		};
-		draw_menu_row(fb, pitch_pixels, 0, "Vertical Display",  tate_names[bmmame_cfg.tate_mode % 3], cur_sel == 0);
-		draw_menu_row(fb, pitch_pixels, 1, "Skip Disclaimers",  bmmame_cfg.skip_disclaimer ? "On" : "Off", cur_sel == 1);
-		draw_menu_row(fb, pitch_pixels, 2, "Neo Geo BIOS",      neo_names[bmmame_cfg.neogeo_bios % BMMAME2003_NEO_COUNT], cur_sel == 2);
-		draw_menu_row(fb, pitch_pixels, 3, "4-Way Joystick",    bmmame_cfg.four_way ? "On" : "Off", cur_sel == 3);
-		draw_menu_row(fb, pitch_pixels, 4, "MAME Menu (DIPs)",  bmmame_cfg.mame_menu ? "On" : "Off", cur_sel == 4);
-		draw_menu_row(fb, pitch_pixels, 5, "Swap P1 / P2",      bmmame_cfg.swap_ports ? "On" : "Off", cur_sel == 5);
-		draw_menu_row(fb, pitch_pixels, 6, "Back", "", cur_sel == 6);
+		static const char *const neo_names[3]  = { "MVS Arcade", "AES Console", "UniBIOS" };
+		draw_menu_row(fb, pitch_pixels, 0, "Vertical Display", tate_names[bmfbf_cfg.tate_mode % 3], cur_sel == 0);
+		draw_menu_row(fb, pitch_pixels, 1, "Neo Geo Mode",     neo_names[bmfbf_cfg.neogeo_mode % 3], cur_sel == 1);
+		draw_menu_row(fb, pitch_pixels, 2, "Hold Start Diag",  bmfbf_cfg.diag_input ? "On" : "Off", cur_sel == 2);
+		draw_menu_row(fb, pitch_pixels, 3, "Swap P1 / P2",     bmfbf_cfg.swap_ports ? "On" : "Off", cur_sel == 3);
+		draw_menu_row(fb, pitch_pixels, 4, "Back", "", cur_sel == 4);
 	} else if (cur_page == PAGE_VIDEO) {
 		int has_res = host_display_resolution_choice();
 		draw_menu_row(fb, pitch_pixels, 0, "CRT Scanlines", host_option_int("crt_shader", 0) ? "On" : "Off", cur_sel == 0);
@@ -749,14 +739,14 @@ void bmmame2003_osd_frame(uint16_t *fb, int pitch_pixels)
 	}
 
 	/* Footer / Status */
-	fill_rect(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 0, 214, BMMAME2003_OSD_W, 26, COL_BLACK);
+	fill_rect(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 0, 214, BMFBNEOFULL_OSD_W, 26, COL_BLACK);
 	if (status_banner[0]) {
-		draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 8, 218, status_banner, COL_SELECT, 38);
+		draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 8, 218, status_banner, COL_SELECT, 38);
 	} else {
 		char st[64];
-		bmmame2003_get_status(st, sizeof(st));
-		draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 8, 218, st, COL_DIM, 38);
+		bmfbneofull_get_status(st, sizeof(st));
+		draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 8, 218, st, COL_DIM, 38);
 	}
-	draw_text(fb, pitch_pixels, BMMAME2003_OSD_W, BMMAME2003_OSD_H, 8, 229,
+	draw_text(fb, pitch_pixels, BMFBNEOFULL_OSD_W, BMFBNEOFULL_OSD_H, 8, 229,
 	          "A/Enter:OK  B/Esc:Back  L/R:Page", COL_DIM, 38);
 }
