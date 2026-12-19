@@ -1,6 +1,6 @@
 RPIMultiEmu — Bare-Metal Multi-Boot SD Card (Pi 5)
 ==================================================
-Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Arcade (BMFBNeo)
+Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Arcade (BMFBNeo) + MAME 2003 Arcade (BMMAME2003)
 
 Quick Start
 -----------
@@ -51,11 +51,18 @@ Per-System Subdirectory Layout
     /fbneo/states/         Save states (.s0 - .s9)
     /fbneo/saves/          Arcade NVRAM, EEPROM, and high scores
 
+- MAME 2003 Arcade (BMMAME2003 / libretro MAME 0.78):
+    /mame2003/roms/        Arcade ROM sets: .zip (MAME 0.78 reference set)
+    /mame2003/bios/        Shared BIOS archives (neogeo.zip, pgm.zip, stvbios.zip...)
+                           Optional: /mame2003/bios/mame2003/{samples,artwork,hiscore.dat}
+    /mame2003/states/      Save states (.s0 - .s9)
+    /mame2003/saves/       Arcade NVRAM, configs, and high scores
+
 Boot Menu Controls
 ------------------
 - Up / Down (or D-Pad / Left Stick / GPIO Port 1):  Select system or option
 - Enter / Space / Gamepad A or B / GPIO Fire:       Boot selected system
-- Number keys 1 / 2 / 3 / 4 / 5 / 6:                Quick-launch system 1-6
+- Number keys 1 / 2 / 3 / 4 / 5 / 6 / 7:            Quick-launch system 1-7
 - Left / Right on "Auto-Boot Last System":          Off, 3s, 5s, or 10s
 - Returning to Boot Menu:                           Select "Reboot" in any emulator
                                                     (or power-cycle the Pi)
@@ -100,16 +107,30 @@ FinalBurn Neo Arcade (BMFBNeo) Controls
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L | F3 (Reset)
 - Trackball/Gun:   USB Mouse movement + Left/Right Click
 
+MAME 2003 Arcade (BMMAME2003) Controls
+--------------------------------------
+- OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
+- MAME Menu/DIPs:  Tab (Keyboard) or Arcade Options -> MAME Menu (DIPs)
+- Player 1:        Arrows, Z/Space/LCtrl (Btn 1), X/LAlt (Btn 2),
+                   A/LShift (Btn 3), S (Btn 4), Q (Btn 5), W (Btn 6)
+                   5/RShift (Coin), 1/Enter (Start), 6/2 (P2 Coin/Start)
+                   Gamepad (P1-P4): D-Pad, A/B/X/Y/L/R (6-Button Arcade),
+                                    Select (Coin), Start (Start)
+- Service / Test:  F2 (Keyboard) / 9 (Service)
+- Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L | F3 (Reset)
+- Trackball/Dial:  USB Mouse movement + Left/Right Click
+
 How Multi-Boot Works
 --------------------
 Normal power-on boots bootmenu-rpi5.img on Raspberry Pi 5.
 Selecting a system writes a one-shot SD:/tryboot.txt and triggers Raspberry Pi
 hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
-  - bm7800-rpi5.img    (cmdline-bm7800.txt)
-  - bm800pad-rpi5.img  (cmdline-bm800pad.txt)
-  - bmc64-rpi5.img     (cmdline-bmc64.txt)
-  - bmcoleco-rpi5.img  (cmdline-bmcoleco.txt)
-  - bm2600pad-rpi5.img (cmdline-bm2600pad.txt)
-  - bmfbneo-rpi5.img   (cmdline-bmfbneo.txt)
+  - bm7800-rpi5.img     (cmdline-bm7800.txt)
+  - bm800pad-rpi5.img   (cmdline-bm800pad.txt)
+  - bmc64-rpi5.img      (cmdline-bmc64.txt)
+  - bmcoleco-rpi5.img   (cmdline-bmcoleco.txt)
+  - bm2600pad-rpi5.img  (cmdline-bm2600pad.txt)
+  - bmfbneo-rpi5.img    (cmdline-bmfbneo.txt)
+  - bmmame2003-rpi5.img (cmdline-bmmame2003.txt)
 Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

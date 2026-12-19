@@ -106,6 +106,7 @@ private:
     NavBootColeco,
     NavBoot2600,
     NavBootFBNeo,
+    NavBootMame2003,
     NavPowerOff
   };
   void UpdateUSB(void);
@@ -152,7 +153,7 @@ private:
   bool m_bTargetReady[BM_TARGET_COUNT];
   bool m_bC64RomPresent[BM_C64_ROM_COUNT];
   bool m_bC64RomsReady;
-  int m_nSelected; // 0..5 = systems, 6 = AutoBoot timer, 7 = Shut Down
+  int m_nSelected; // 0..6 = systems, 7 = AutoBoot timer, 8 = Shut Down
   volatile bool m_bPowerOffRequested;
 
   // USB keyboards

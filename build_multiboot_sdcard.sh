@@ -1,21 +1,22 @@
 #!/bin/bash
 #
-# build_multiboot_sdcard.sh - stages a combined 6-system RPIMultiEmu
+# build_multiboot_sdcard.sh - stages a combined 7-system RPIMultiEmu
 # bare-metal multi-boot FAT32 SD card image for Raspberry Pi 5 in
 # build/sdcard-multiboot/:
-#   1. Atari 7800 ProSystem   (BM7800)    -> /atari7800/{bios,roms,states}
-#   2. Atari 800XL / XE/5200  (BM800Pad)  -> /atari800/{ROM,disks,programs,carts,tapes,states}
-#   3. Commodore 64           (BMC64)     -> /C64/{bios,disks,carts,tapes,prg,snapshots}
-#   4. ColecoVision           (BMColeco)  -> /coleco/{bios,roms,states}
-#   5. Atari 2600 VCS         (BM2600Pad) -> /atari2600/{roms,states}
-#   6. FinalBurn Neo Arcade   (BMFBNeo)   -> /fbneo/{bios,roms,states,saves}
+#   1. Atari 7800 ProSystem   (BM7800)     -> /atari7800/{bios,roms,states}
+#   2. Atari 800XL / XE/5200  (BM800Pad)   -> /atari800/{ROM,disks,programs,carts,tapes,states}
+#   3. Commodore 64           (BMC64)      -> /C64/{bios,disks,carts,tapes,prg,snapshots}
+#   4. ColecoVision           (BMColeco)   -> /coleco/{bios,roms,states}
+#   5. Atari 2600 VCS         (BM2600Pad)  -> /atari2600/{roms,states}
+#   6. FinalBurn Neo Arcade   (BMFBNeo)    -> /fbneo/{bios,roms,states,saves}
+#   7. MAME 2003 Arcade       (BMMAME2003) -> /mame2003/{bios,roms,states,saves}
 #
 # Usage:
 #   ./build_multiboot_sdcard.sh [--from-staged DIR] [--bootmenu-dir DIR] \
 #                               [--bm800pad-dir DIR] [--bm800pad-zip FILE] \
 #                               [--coleco-dir DIR] [--a2600-dir DIR] \
-#                               [--fbneo-dir DIR] [--bmc64-zip FILE] \
-#                               [--out DIR]
+#                               [--fbneo-dir DIR] [--mame2003-dir DIR] \
+#                               [--bmc64-zip FILE] [--out DIR]
 #
 
 set -euo pipefail
@@ -28,6 +29,7 @@ BM800PAD_ZIP=""
 COLECO_DIR="$SRC_DIR/build/coleco-kernels"
 A2600_DIR="$SRC_DIR/build/a2600-kernels"
 FBNEO_DIR="$SRC_DIR/build/fbneo-kernels"
+MAME2003_DIR="$SRC_DIR/build/mame2003-kernels"
 BMC64_ZIP=""
 OUT_DIR="$SRC_DIR/build/sdcard-multiboot"
 
@@ -41,9 +43,10 @@ do
         --coleco-dir)   COLECO_DIR="$2"; shift 2 ;;
         --a2600-dir)    A2600_DIR="$2"; shift 2 ;;
         --fbneo-dir)    FBNEO_DIR="$2"; shift 2 ;;
+        --mame2003-dir) MAME2003_DIR="$2"; shift 2 ;;
         --bmc64-zip)    BMC64_ZIP="$2"; shift 2 ;;
         --out)          OUT_DIR="$2"; shift 2 ;;
-        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--bm800pad-dir DIR] [--bm800pad-zip FILE] [--coleco-dir DIR] [--a2600-dir DIR] [--fbneo-dir DIR] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--bm800pad-dir DIR] [--bm800pad-zip FILE] [--coleco-dir DIR] [--a2600-dir DIR] [--fbneo-dir DIR] [--mame2003-dir DIR] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
     esac
 done
 
@@ -177,6 +180,12 @@ then
     exit 1
 fi
 
+if [ ! -s "$MAME2003_DIR/bmmame2003-rpi5.img" ]
+then
+    echo "Missing bmmame2003-rpi5.img in $MAME2003_DIR" >&2
+    exit 1
+fi
+
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR" "$OUT_DIR/firmware" "$OUT_DIR/licenses"
 
@@ -272,7 +281,16 @@ printf '%s\r\n' "Place FinalBurn Neo arcade ROM sets here: .zip .7z (BIOS zips g
 printf '%s\r\n' "BMFBNeo saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/fbneo/states/README.txt"
 printf '%s\r\n' "BMFBNeo arcade NVRAM, EEPROM, and high-score saves are stored here automatically." > "$OUT_DIR/fbneo/saves/README.txt"
 
-# 8. Merge licenses from all 6 projects (preserve upstream license READMEs).
+# 8. System 7: MAME 2003 Arcade (BMMAME2003) -> /mame2003/{bios,roms,states,saves}
+cp "$MAME2003_DIR/bmmame2003-rpi5.img" "$OUT_DIR/bmmame2003-rpi5.img"
+mkdir -p "$OUT_DIR/mame2003/bios/mame2003/samples" "$OUT_DIR/mame2003/bios/mame2003/artwork" \
+         "$OUT_DIR/mame2003/roms" "$OUT_DIR/mame2003/states" "$OUT_DIR/mame2003/saves/mame2003"
+cp "$SRC_DIR/docs/MAME2003_BIOS_README.txt" "$OUT_DIR/mame2003/bios/README.txt"
+printf '%s\r\n' "Place MAME 2003 (0.78) arcade ROM sets here: .zip (BIOS zips go in /mame2003/bios/)." > "$OUT_DIR/mame2003/roms/README.txt"
+printf '%s\r\n' "BMMAME2003 saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/mame2003/states/README.txt"
+printf '%s\r\n' "BMMAME2003 arcade NVRAM, config, and high-score saves are stored here automatically." > "$OUT_DIR/mame2003/saves/README.txt"
+
+# 9. Merge licenses from all 7 projects (preserve upstream license READMEs).
 if [ -d "$BM800PAD_ROOT/licenses" ]
 then
     cp -r "$BM800PAD_ROOT"/licenses/* "$OUT_DIR/licenses/"
@@ -286,19 +304,20 @@ fi
 cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
 cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 
-# 9. Install 6-system Boot Menu kernel and multiboot configs (Pi 5).
+# 10. Install 7-system Boot Menu kernel and multiboot configs (Pi 5).
 cp "$BOOTMENU_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
-cp "$SRC_DIR/sdcard/multiboot/config.txt"           "$OUT_DIR/config.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline.txt"          "$OUT_DIR/cmdline.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"   "$OUT_DIR/cmdline-bm7800.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm800pad.txt" "$OUT_DIR/cmdline-bm800pad.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"    "$OUT_DIR/cmdline-bmc64.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt" "$OUT_DIR/cmdline-bmcoleco.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600pad.txt" "$OUT_DIR/cmdline-bm2600pad.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmfbneo.txt"  "$OUT_DIR/cmdline-bmfbneo.txt"
-cp "$SRC_DIR/docs/MULTIBOOT_README.txt"             "$OUT_DIR/README.txt"
+cp "$SRC_DIR/sdcard/multiboot/config.txt"             "$OUT_DIR/config.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline.txt"            "$OUT_DIR/cmdline.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"     "$OUT_DIR/cmdline-bm7800.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm800pad.txt"   "$OUT_DIR/cmdline-bm800pad.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"      "$OUT_DIR/cmdline-bmc64.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt"   "$OUT_DIR/cmdline-bmcoleco.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600pad.txt"  "$OUT_DIR/cmdline-bm2600pad.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmfbneo.txt"    "$OUT_DIR/cmdline-bmfbneo.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmmame2003.txt" "$OUT_DIR/cmdline-bmmame2003.txt"
+cp "$SRC_DIR/docs/MULTIBOOT_README.txt"               "$OUT_DIR/README.txt"
 
-# 10. Verify every required Pi 5 multiboot file is present and non-empty.
+# 11. Verify every required Pi 5 multiboot file is present and non-empty.
 REQUIRED=(
     "bootmenu-rpi5.img"
     "bm7800-rpi5.img"
@@ -307,6 +326,7 @@ REQUIRED=(
     "bmcoleco-rpi5.img"
     "bm2600pad-rpi5.img"
     "bmfbneo-rpi5.img"
+    "bmmame2003-rpi5.img"
     "bcm2712-rpi-5-b.dtb"
     "bcm2712d0-rpi-5-b.dtb"
     "bcm2712-rpi-500.dtb"
@@ -320,6 +340,7 @@ REQUIRED=(
     "cmdline-bmcoleco.txt"
     "cmdline-bm2600pad.txt"
     "cmdline-bmfbneo.txt"
+    "cmdline-bmmame2003.txt"
     "settings.txt"
     "README.txt"
     "tmp"
@@ -345,6 +366,10 @@ REQUIRED=(
     "fbneo/bios/README.txt"
     "fbneo/states/README.txt"
     "fbneo/saves/README.txt"
+    "mame2003/roms/README.txt"
+    "mame2003/bios/README.txt"
+    "mame2003/states/README.txt"
+    "mame2003/saves/README.txt"
     "LICENSE.txt"
     "licenses/README.txt"
     "licenses/Apache-2.0.txt"
@@ -362,6 +387,7 @@ REQUIRED=(
     "licenses/miniz.txt"
     "licenses/Stella.txt"
     "licenses/FBNeo.txt"
+    "licenses/MAME2003.txt"
 )
 
 problems=0
@@ -382,4 +408,4 @@ then
     exit 1
 fi
 
-echo "Staged RPIMultiEmu 6-system bare-metal multi-boot SD card (Pi 5) in $OUT_DIR"
+echo "Staged RPIMultiEmu 7-system bare-metal multi-boot SD card (Pi 5) in $OUT_DIR"

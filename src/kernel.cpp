@@ -51,7 +51,7 @@
 #endif
 
 extern "C" {
-// Emulator entry point on core 1 (bm7800_main, bmcoleco_main, bm2600_main, or bmfbneo_main).
+// Emulator entry point on core 1 (bm7800_main, bmcoleco_main, bm2600_main, bmfbneo_main, or bmmame2003_main).
 void EMU_ENTRY_FN(void);
 }
 

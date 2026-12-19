@@ -53,10 +53,10 @@ tools/pi4kms/run_tests.sh
 tools/pi4scaler/run_tests.sh
 ```
 
-## Building the Pi 5 6-System Multi-Boot SD Card
+## Building the Pi 5 7-System Multi-Boot SD Card
 
 ```bash
-# Builds Pi 5 kernels (BM7800, Boot Menu, BMColeco, BM2600Pad, BMFBNeo),
+# Builds Pi 5 kernels (BM7800, Boot Menu, BMColeco, BM2600Pad, BMFBNeo, BMMAME2003),
 # builds BM800Pad from hall9003-arch/BM800Pad (experiment branch), fetches BMC64,
 # and stages build/sdcard-multiboot/
 ./build_multiboot_sdcard.sh
@@ -73,4 +73,4 @@ tools/pi4scaler/run_tests.sh
 
 Push this repository to GitHub. The workflow in `.github/workflows/build.yml` runs all PC tests, builds standalone BM7800 for `pi4` & `pi5`, builds `BM800Pad` (`experiment` branch) for `pi5`, verifies the standalone SD card layout, and publishes two downloadable artifacts:
 - **`bm7800-sdcard-pi4-pi5`** — Standalone BM7800 for Raspberry Pi 4 and Pi 5
-- **`rpimultiemu-pi5`** — RPIMultiEmu 6-system Bare-Metal Multi-Boot SD card for Raspberry Pi 5 (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
+- **`rpimultiemu-pi5`** — RPIMultiEmu 7-system Bare-Metal Multi-Boot SD card for Raspberry Pi 5 (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMMAME2003)

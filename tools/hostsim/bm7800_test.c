@@ -276,6 +276,13 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
 	assert(strstr(cfg, "last=bmfbneo") != NULL);
 
+	bm_bootmenu_parse_cfg("last=bmmame2003\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_BMMAME2003);
+	assert(s.timeout_seconds == 5);
+	assert(strcmp(bm_bootmenu_target_name(BM_TARGET_BMMAME2003), "BMMAME2003") == 0);
+	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
+	assert(strstr(cfg, "last=bmmame2003") != NULL);
+
 	/* Multi-boot SD card targets Raspberry Pi 5 only */
 	assert(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4) == NULL);
 	assert(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 4) == NULL);
@@ -285,6 +292,7 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600PAD, 5), "bm2600pad-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 5), "bmfbneo-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMMAME2003, 5), "bmmame2003-rpi5.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "[pi4]") == NULL);
@@ -320,6 +328,11 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bmfbneo-rpi5.img") != NULL);
 	assert(strstr(tb, "device_tree_address=0x0E000000") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmfbneo.txt") != NULL);
+
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMMAME2003, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=bmmame2003-rpi5.img") != NULL);
+	assert(strstr(tb, "device_tree_address=0x0E000000") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-bmmame2003.txt") != NULL);
 
 	/* C64 ROM filename + size matching (canonical & VICE 3.x names) */
 	assert(bm_c64_match_rom_slot("kernal", 8192) == BM_C64_ROM_KERNAL);

@@ -2,10 +2,10 @@
 // bootmenu.cpp - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 5.
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
-// Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad), and
-// FinalBurn Neo Arcade (BMFBNeo) on a single FAT32 SD card using Raspberry Pi 5
-// native hardware tryboot (mailbox tag 0x00038064 + SD:/tryboot.txt +
-// CBcmWatchdog::Restart(0)).
+// Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad),
+// FinalBurn Neo Arcade (BMFBNeo), and MAME 2003 Arcade (BMMAME2003) on a single
+// FAT32 SD card using Raspberry Pi 5 native hardware tryboot (mailbox tag
+// 0x00038064 + SD:/tryboot.txt + CBcmWatchdog::Restart(0)).
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -522,7 +522,8 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
   case BM_TARGET_BM2600PAD: msg = "Booting Atari 2600 VCS (BM2600Pad / Stella)..."; break;
-  case BM_TARGET_BMFBNEO:  msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
+  case BM_TARGET_BMFBNEO:    msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
+  case BM_TARGET_BMMAME2003: msg = "Booting MAME 2003 Arcade (BMMAME2003)..."; break;
   default: break;
   }
   Render(-1.0, msg, false);
@@ -652,22 +653,22 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
   FillRect(0, 0, CANVAS_W, CANVAS_H, kColBg);
 
   // Main panel
-  FillRect(18, 8, CANVAS_W - 36, CANVAS_H - 16, kColPanel);
-  DrawBorder(18, 8, CANVAS_W - 36, CANVAS_H - 16, 2, kColBorder);
+  FillRect(18, 6, CANVAS_W - 36, CANVAS_H - 12, kColPanel);
+  DrawBorder(18, 6, CANVAS_W - 36, CANVAS_H - 12, 2, kColBorder);
 
   // Retro rainbow stripe bar
   static const uint32_t stripes[5] = {
       kColStripe1, kColStripe2, kColStripe3, kColStripe4, kColStripe5};
   for (int i = 0; i < 5; i++) {
-    FillRect(20 + i * 120, 10, 120, 4, stripes[i]);
+    FillRect(20 + i * 120, 8, 120, 4, stripes[i]);
   }
 
-  DrawTextCentered(18, "RPIMULTIEMU BOOT MENU", kColGold, 2);
+  DrawTextCentered(15, "RPIMULTIEMU BOOT MENU", kColGold, 2);
 
   char sub[96];
   snprintf(sub, sizeof sub, "%s  |  v%s (%s)",
            CMachineInfo::Get()->GetMachineName(), RPIMULTIEMU_VERSION, RPIMULTIEMU_GIT);
-  DrawTextCentered(37, sub, kColMuted, 1);
+  DrawTextCentered(33, sub, kColMuted, 1);
 
   static const char *const kTitles[BM_TARGET_COUNT] = {
       "1. ATARI 7800 ProSystem  (BM7800)",
@@ -676,6 +677,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "4. COLECOVISION          (BMColeco)",
       "5. ATARI 2600 VCS        (BM2600Pad)",
       "6. FINALBURN NEO ARCADE  (BMFBNeo)",
+      "7. MAME 2003 ARCADE      (BMMAME2003)",
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
@@ -684,11 +686,12 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
       "Stella + GPIO/4-Paddles | SD:/atari2600/{roms,states}",
       "FBNeo Arcade (CPS/NeoGeo/80s-90s) | SD:/fbneo/{roms,bios}",
+      "MAME 0.78 Arcade (4,700+ sets) | SD:/mame2003/{roms,bios}",
   };
 
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
     bool sel = (m_nSelected == i);
-    int cy = 49 + i * 35;
+    int cy = 44 + i * 31;
     const char *detail = kDetails[i];
     const char *badge = m_bTargetReady[i] ? "[READY]" : "[MISSING]";
     uint32_t badge_col = m_bTargetReady[i] ? kColReady : kColError;
@@ -697,14 +700,14 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       badge = "[NO ROMS]";
       badge_col = kColError;
     }
-    FillRect(38, cy, 564, 32, sel ? kColCardSel : kColCard);
-    DrawBorder(38, cy, 564, 32, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, cy + 5, kTitles[i], sel ? kColGold : kColText, 1);
-    DrawText(52, cy + 18, detail, kColMuted, 1);
-    DrawText(522, cy + 5, badge, badge_col, 1);
+    FillRect(38, cy, 564, 28, sel ? kColCardSel : kColCard);
+    DrawBorder(38, cy, 564, 28, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, cy + 4, kTitles[i], sel ? kColGold : kColText, 1);
+    DrawText(52, cy + 15, detail, kColMuted, 1);
+    DrawText(522, cy + 4, badge, badge_col, 1);
   }
 
-  // Row 5: Auto-Boot timer setting
+  // Row 7: Auto-Boot timer setting
   {
     bool sel = (m_nSelected == BM_TARGET_COUNT);
     char tbuf[64];
@@ -712,33 +715,33 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < %d sec >", m_Settings.timeout_seconds);
     else
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < Off >");
-    FillRect(38, 264, 564, 22, sel ? kColCardSel : kColCard);
-    DrawBorder(38, 264, 564, 22, 2, sel ? kColBorderSel : kColBorder);
+    FillRect(38, 264, 564, 21, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 264, 564, 21, 2, sel ? kColBorderSel : kColBorder);
     DrawText(52, 271, tbuf, sel ? kColGold : kColText, 1);
   }
 
-  // Row 6: Shut Down Pi
+  // Row 8: Shut Down Pi
   {
     bool sel = (m_nSelected == BM_TARGET_COUNT + 1);
-    FillRect(38, 290, 564, 22, sel ? kColCardSel : kColCard);
-    DrawBorder(38, 290, 564, 22, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, 297, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
+    FillRect(38, 289, 564, 21, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 289, 564, 21, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 296, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
   }
 
   // Status or auto-boot countdown bar
   if (status_msg && *status_msg) {
-    DrawTextCentered(320, status_msg, status_error ? kColError : kColReady, 1);
+    DrawTextCentered(319, status_msg, status_error ? kColError : kColReady, 1);
   } else if (countdown_left > 0.0) {
     char cbuf[80];
     int secs = (int)(countdown_left + 0.99);
     const char *tname = bm_bootmenu_target_name((enum bm_boot_target)m_Settings.last_target);
     snprintf(cbuf, sizeof cbuf, "Auto-booting %s in %d s... (press any key to cancel)", tname, secs);
-    DrawTextCentered(320, cbuf, kColGold, 1);
+    DrawTextCentered(319, cbuf, kColGold, 1);
   } else {
-    DrawTextCentered(320, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
+    DrawTextCentered(319, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
   }
 
-  DrawTextCentered(334, "Up/Down: Select   Enter/A/Fire: Boot   1-6: Quick Launch", kColMuted, 1);
+  DrawTextCentered(333, "Up/Down: Select   Enter/A/Fire: Boot   1-7: Quick Launch", kColMuted, 1);
 }
 
 //
@@ -927,6 +930,8 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_KP_5:       return NavBoot2600;
     case K_1 + 5:
     case K_KP_6:       return NavBootFBNeo;
+    case K_1 + 6:
+    case K_KP_7:       return NavBootMame2003;
     case K_POWER:      return NavPowerOff;
     default:           return NavNone;
     }
@@ -1075,6 +1080,11 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
       case NavBootFBNeo:
         m_nSelected = BM_TARGET_BMFBNEO;
         if (!LaunchTarget(BM_TARGET_BMFBNEO, status_msg, sizeof status_msg))
+          status_err = true;
+        break;
+      case NavBootMame2003:
+        m_nSelected = BM_TARGET_BMMAME2003;
+        if (!LaunchTarget(BM_TARGET_BMMAME2003, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavPowerOff:

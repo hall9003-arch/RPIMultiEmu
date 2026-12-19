@@ -31,7 +31,7 @@ RASPI=${BOARD#pi}
 
 case "$RASPI" in
     4) KERNEL=kernel8-rpi4.img ;;
-    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEO=bmfbneo-rpi5 ;;
+    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEO=bmfbneo-rpi5; MAME2003=bmmame2003-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -154,8 +154,22 @@ then
         echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
         exit 1
     fi
+    echo "=============================================================="
+    echo "BUILD BMMAME2003 (${MAME2003}.img)"
+    echo "=============================================================="
+    "$SRC_DIR/get_mame2003.sh"
+    rm -f src/mame2003/*.o src/mame2003/*.d build/mame2003/kernel.o build/mame2003/logging.o "${MAME2003}.img" "${MAME2003}.elf" "${MAME2003}.lst" "${MAME2003}.map"
+    make -f Makefile.mame2003 TARGET="$MAME2003" -j"$(nproc)"
+    MAME2003_END_HEX=$(aarch64-none-elf-nm -n "${MAME2003}.elf" | awk '$3 == "_end" { print $1; exit }')
+    MAME2003_IMG_BYTES=$(wc -c < "${MAME2003}.img")
+    echo "  ${MAME2003}.img: ${MAME2003_IMG_BYTES} bytes, _end=0x${MAME2003_END_HEX} (limit 0x0C080000)"
+    if [ -n "$MAME2003_END_HEX" ] && [ $((0x$MAME2003_END_HEX)) -gt $((0x0C080000)) ]
+    then
+        echo "ERROR: ${MAME2003}.elf _end (0x${MAME2003_END_HEX}) exceeds MEM_KERNEL_END (0x0C080000)!" >&2
+        exit 1
+    fi
     echo
-    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEO}.img for $BOARD"
+    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, ${FBNEO}.img, and ${MAME2003}.img for $BOARD"
 else
     echo
     echo "Built $KERNEL and armstub8-rpi4.bin for $BOARD (standalone BM7800)"

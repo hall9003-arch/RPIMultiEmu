@@ -49,6 +49,7 @@ REQUIRED_FILES=(
     "licenses/Gearcoleco.txt"
     "licenses/Stella.txt"
     "licenses/FBNeo.txt"
+    "licenses/MAME2003.txt"
     "licenses/Blip_Buffer.txt"
     "licenses/miniz.txt"
     "atari7800/roms/README.txt"

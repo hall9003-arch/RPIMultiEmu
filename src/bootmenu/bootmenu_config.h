@@ -1,7 +1,7 @@
 /*
  * bootmenu_config.h - tryboot.txt generator and bootmenu.cfg persistence.
  *
- * RPIMultiEmu Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
+ * RPIMultiEmu Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMMAME2003)
  * for Raspberry Pi 5
  *
  * This program is free software: you can redistribute it and/or modify
@@ -28,17 +28,18 @@ extern "C" {
 #endif
 
 enum bm_boot_target {
-	BM_TARGET_BM7800   = 0,
-	BM_TARGET_BM800PAD = 1,
-	BM_TARGET_BMC64    = 2,
-	BM_TARGET_BMCOLECO = 3,
-	BM_TARGET_BM2600PAD = 4,
-	BM_TARGET_BMFBNEO  = 5,
-	BM_TARGET_COUNT    = 6
+	BM_TARGET_BM7800     = 0,
+	BM_TARGET_BM800PAD   = 1,
+	BM_TARGET_BMC64      = 2,
+	BM_TARGET_BMCOLECO   = 3,
+	BM_TARGET_BM2600PAD  = 4,
+	BM_TARGET_BMFBNEO    = 5,
+	BM_TARGET_BMMAME2003 = 6,
+	BM_TARGET_COUNT      = 7
 };
 
 struct bm_bootmenu_settings {
-	int last_target;      /* BM_TARGET_BM7800 .. BM_TARGET_BMFBNEO */
+	int last_target;      /* BM_TARGET_BM7800 .. BM_TARGET_BMMAME2003 */
 	int timeout_seconds;  /* 0 = off, else 3, 5, 10 */
 };
 

@@ -1,6 +1,6 @@
 #
 # RPIMultiEmu — Bare-Metal Multi-Boot SD Card for Raspberry Pi 5
-# (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
+# (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMMAME2003)
 #
 # Normal power-on (and selecting "Reboot" inside any emulator) loads the
 # RPIMultiEmu Boot Menu below. Selecting an emulator writes a one-shot

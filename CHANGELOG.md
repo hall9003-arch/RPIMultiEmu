@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added **BMMAME2003** (`bmmame2003-rpi5.img`, `cmdline-bmmame2003.txt`, `SD:/bmmame2003.cfg`, `/mame2003/{bios,roms,states,saves}`) as the 7th Boot Menu system, integrating the bare-metal `libretro/mame2003-libretro` (MAME 0.78) arcade core alongside `BMFBNeo` with 16-bit RGB565 + V3D CRT shaders, vertical/TATE rotation, multi-path `/mame2003/bios/` lookup, 4-way joystick emulation, internal MAME DIP/remap menu (`Tab` or OSD), and DC-blocked DRC audio.
 - Replaced `BM2600` with **BM2600Pad** (`bm2600pad-rpi5.img`, `cmdline-bm2600pad.txt`, `SD:/bm2600pad.cfg`), adding native Raspberry Pi 5 RP2040-Zero UART3 (`GPIO 8/9`, 921,600 baud) 4-paddle support, per-port GPIO joystick/paddle auto-detection (`joy1_mode=auto`, `joy2_mode=auto`), direct Stella `Paddles::setDirectResistance()` integration, configurable paddle sweep ranges, a Live Controller & Paddle Test OSD screen, and PC `bm2600pad_test` unit tests.
 - Renamed the multi-system project from BM7800 to **RPIMultiEmu** (keeping `BM7800` as the name of the Atari 7800 emulator core alongside `BM800Pad`, `BMC64`, `BMColeco`, `BM2600Pad`, and `BMFBNeo`).
 

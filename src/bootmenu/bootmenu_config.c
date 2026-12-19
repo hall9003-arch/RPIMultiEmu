@@ -1,7 +1,7 @@
 /*
  * bootmenu_config.c - tryboot.txt generator and bootmenu.cfg persistence.
  *
- * RPIMultiEmu Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo)
+ * RPIMultiEmu Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMMAME2003)
  * for Raspberry Pi 5
  *
  * This program is free software: you can redistribute it and/or modify
@@ -84,6 +84,8 @@ void bm_bootmenu_parse_cfg(const char *text, struct bm_bootmenu_settings *s)
 				s->last_target = BM_TARGET_BM2600PAD;
 			else if (strcmp(v, "bmfbneo") == 0 || strcmp(v, "5") == 0)
 				s->last_target = BM_TARGET_BMFBNEO;
+			else if (strcmp(v, "bmmame2003") == 0 || strcmp(v, "mame2003") == 0 || strcmp(v, "6") == 0)
+				s->last_target = BM_TARGET_BMMAME2003;
 			else
 				s->last_target = BM_TARGET_BM7800;
 		} else if (strcmp(k, "timeout") == 0) {
@@ -102,8 +104,9 @@ static const char *target_cfg_key(int target)
 	case BM_TARGET_BMC64:    return "bmc64";
 	case BM_TARGET_BMCOLECO: return "bmcoleco";
 	case BM_TARGET_BM2600PAD: return "bm2600pad";
-	case BM_TARGET_BMFBNEO:  return "bmfbneo";
-	default:                 return "bm7800";
+	case BM_TARGET_BMFBNEO:    return "bmfbneo";
+	case BM_TARGET_BMMAME2003: return "bmmame2003";
+	default:                   return "bm7800";
 	}
 }
 
@@ -114,8 +117,9 @@ const char *bm_bootmenu_target_name(enum bm_boot_target target)
 	case BM_TARGET_BMC64:    return "BMC64";
 	case BM_TARGET_BMCOLECO: return "BMColeco";
 	case BM_TARGET_BM2600PAD: return "BM2600Pad";
-	case BM_TARGET_BMFBNEO:  return "BMFBNeo";
-	default:                 return "BM7800";
+	case BM_TARGET_BMFBNEO:    return "BMFBNeo";
+	case BM_TARGET_BMMAME2003: return "BMMAME2003";
+	default:                   return "BM7800";
 	}
 }
 
@@ -139,8 +143,9 @@ const char *bm_bootmenu_kernel_file(enum bm_boot_target target, int raspi)
 	case BM_TARGET_BMC64:    return "bmc64-rpi5.img";
 	case BM_TARGET_BMCOLECO: return "bmcoleco-rpi5.img";
 	case BM_TARGET_BM2600PAD: return "bm2600pad-rpi5.img";
-	case BM_TARGET_BMFBNEO:  return "bmfbneo-rpi5.img";
-	default:                 return "bm7800-rpi5.img";
+	case BM_TARGET_BMFBNEO:    return "bmfbneo-rpi5.img";
+	case BM_TARGET_BMMAME2003: return "bmmame2003-rpi5.img";
+	default:                   return "bm7800-rpi5.img";
 	}
 }
 
@@ -187,6 +192,13 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 		pi5_extra  = "device_tree_address=0x0E000000\r\n";
 		cmdline    = "cmdline-bmfbneo.txt";
 		label      = "BMFBNeo (FinalBurn Neo Arcade)";
+		break;
+	case BM_TARGET_BMMAME2003:
+		pi5_kernel = "bmmame2003-rpi5.img";
+		/* Keep DTB well above BMMAME2003's image + BSS + Circle KERNEL_MAX_SIZE (192 MB). */
+		pi5_extra  = "device_tree_address=0x0E000000\r\n";
+		cmdline    = "cmdline-bmmame2003.txt";
+		label      = "BMMAME2003 (MAME 2003 / 0.78 Arcade)";
 		break;
 	default:
 		return -1;
