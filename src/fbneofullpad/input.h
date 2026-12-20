@@ -53,6 +53,30 @@ int fbneofullpad_gpio_port_paddles(int port);
 /* Returns 1 if RP2040-Zero currently reports at least one paddle on PORT (0 or 1) */
 int fbneofullpad_gpio_paddle_present(int port);
 
+/* Per-port resolved paddle routing mode set by platform.cpp based on the
+ * loaded game's RETRO_ENVIRONMENT_SET_CONTROLLER_INFO capabilities and
+ * bmfbf_cfg.paddle_route:
+ *   NONE   - Standard digital joystick/gamepad game: paddles do not inject
+ *            into RETRO_DEVICE_MOUSE / RETRO_DEVICE_ANALOG / POINTER so an
+ *            off-center paddle knob never pulls Left/Right or overrides USB pads.
+ *   MOUSE  - Spinner/trackball/paddle game (e.g. Warlords, Arkanoid) using
+ *            FBNeo "Mouse (ball only)": paddles feed RETRO_DEVICE_MOUSE deltas
+ *            only; RETRO_DEVICE_ANALOG remains USB gamepad / D-pad.
+ *   ANALOG - Analog-capable game (or explicit Paddle Routing = Analog Axis):
+ *            paddles feed RETRO_DEVICE_ANALOG Left X and RETRO_DEVICE_POINTER X. */
+#define BMFBP_PORT_PADDLE_NONE   0
+#define BMFBP_PORT_PADDLE_MOUSE  1
+#define BMFBP_PORT_PADDLE_ANALOG 2
+
+/* Sets the resolved paddle routing mode (BMFBP_PORT_PADDLE_*) for player PORT (0..3) */
+void fbneofullpad_input_set_port_paddle_mode(int player_port, int mode);
+
+/* Returns the resolved paddle routing mode (BMFBP_PORT_PADDLE_*) for player PORT (0..3) */
+int fbneofullpad_input_get_port_paddle_mode(int player_port);
+
+/* Refreshes player_paddle_active[] from current GPIO/RP2040 state (safe while OSD is open) */
+void fbneofullpad_input_refresh_paddles(void);
+
 /* Returns 1 if FBNeo player port (0..3) is currently driven by a physical GPIO paddle */
 int fbneofullpad_player_paddle_active(int player_port);
 

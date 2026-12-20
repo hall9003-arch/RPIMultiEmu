@@ -57,6 +57,8 @@ static int mock_paddles_online = 0;
 static int mock_pad_state[HOST_PADS] = { -1, -1, -1, -1 };
 static uint32_t mock_pad_buttons[HOST_PADS] = { 0, 0, 0, 0 };
 static struct host_pad_input mock_pad_input[HOST_PADS];
+static struct host_pad_info mock_pad_info[HOST_PADS];
+static int mock_pad_info_valid[HOST_PADS] = { 0, 0, 0, 0 };
 static int mock_mouse_dx = 0, mock_mouse_dy = 0;
 static unsigned mock_mouse_btn = 0;
 static double mock_time = 1.0;
@@ -221,7 +223,12 @@ int host_key_event(int *usage, int *pressed) { (void)usage; (void)pressed; retur
 int host_key_down(int usage) { (void)usage; return 0; }
 unsigned host_key_modifiers(void) { return 0; }
 int host_pad_state(int pad) { return (pad >= 0 && pad < HOST_PADS) ? mock_pad_state[pad] : -1; }
-int host_pad_info(int pad, struct host_pad_info *info) { (void)pad; (void)info; return 0; }
+int host_pad_info(int pad, struct host_pad_info *info) {
+	if (pad < 0 || pad >= HOST_PADS || mock_pad_state[pad] < 0 || !mock_pad_info_valid[pad])
+		return 0;
+	*info = mock_pad_info[pad];
+	return 1;
+}
 uint32_t host_pad_buttons(int pad) { return (pad >= 0 && pad < HOST_PADS) ? mock_pad_buttons[pad] : 0; }
 int host_pad_input(int pad, struct host_pad_input *in) {
 	if (pad < 0 || pad >= HOST_PADS || mock_pad_state[pad] < 0)
@@ -406,7 +413,9 @@ static void test_4player_paddles(void)
 	mock_gpio_joy[0] = HOST_JOY_LEFT;  /* P1 Fire (J1 Pin 3) */
 	mock_gpio_joy[1] = HOST_JOY_RIGHT; /* P4 Fire (J2 Pin 4) */
 
-	/* Frame 1 (attach): zero mouse delta jump, exact analog & fire */
+	/* Frame 1 (attach): Analog-routed ports deliver exact absolute analog & pointer */
+	for (int p = 0; p < 4; p++)
+		fbneofullpad_input_set_port_paddle_mode(p, BMFBP_PORT_PADDLE_ANALOG);
 	fbneofullpad_input_poll_frame(0);
 	for (int p = 0; p < 4; p++) {
 		assert(fbneofullpad_player_paddle_active(p) == 1);
@@ -416,17 +425,24 @@ static void test_4player_paddles(void)
 	assert(fbneofullpad_input_state(1, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 32767);
 	assert(fbneofullpad_input_state(2, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == -32767);
 	assert(fbneofullpad_input_state(3, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X) > 0);
+	assert(fbneofullpad_input_state(3, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_PRESSED) == 1);
 
-	/* Verify CX30 fire buttons map to JOYPAD_B & MOUSE_LEFT without leaking Left/Right */
+	/* Switch to Mouse/Spinner routing (e.g. Warlords "Mouse (ball only)"):
+	 * Verify CX30 fire buttons map to JOYPAD_B & MOUSE_LEFT without leaking Left/Right,
+	 * and RETRO_DEVICE_ANALOG is NOT polluted by the off-center paddle knobs! */
+	for (int p = 0; p < 4; p++)
+		fbneofullpad_input_set_port_paddle_mode(p, BMFBP_PORT_PADDLE_MOUSE);
 	assert(fbneofullpad_input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B) == 1);
 	assert(fbneofullpad_input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT) == 0);
 	assert(fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE,  0, RETRO_DEVICE_ID_MOUSE_LEFT) == 1);
 	assert(fbneofullpad_input_state(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B) == 0);
 	assert(fbneofullpad_input_state(2, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B) == 0);
 	assert(fbneofullpad_input_state(3, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B) == 1);
-	assert(fbneofullpad_input_state(3, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_PRESSED) == 1);
+	assert(fbneofullpad_input_state(1, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 0);
+	assert(fbneofullpad_input_state(2, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 0);
+	assert(fbneofullpad_input_state(3, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X) == 0);
 
-	/* Frame 2: Turn P1 CW (-10 POT -> +25 mouse dx), P3 CCW (+4 POT -> -10 mouse dx) */
+	/* Frame 2 (Mouse mode): Turn P1 CW (-10 POT -> +25 mouse dx), P3 CCW (+4 POT -> -10 mouse dx) */
 	mock_gpio_pot[0][0] = 104;
 	mock_gpio_pot[1][0] = 224; /* CW by 4 -> +10 dx */
 	mock_gpio_pot[1][1] = 104; /* CCW by 4 -> -10 dx */
@@ -436,7 +452,29 @@ static void test_4player_paddles(void)
 	assert(fbneofullpad_input_state(2, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 10);
 	assert(fbneofullpad_input_state(3, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == -10);
 
+	/* Regression: switching from Warlords (Mouse) to a standard digital joystick game
+	 * (BMFBP_PORT_PADDLE_NONE) while paddles are still plugged in and turned full CCW
+	 * (POT0 = 228 -> -32767) must NOT pull RETRO_DEVICE_ANALOG Left or block USB pads! */
+	for (int p = 0; p < 4; p++)
+		fbneofullpad_input_set_port_paddle_mode(p, BMFBP_PORT_PADDLE_NONE);
+	mock_gpio_pot[0][0] = 228; /* Full CCW (would be -32767 left if leaked) */
+	mock_gpio_joy[0] = 0;
+	mock_pad_state[0] = 0;
+	memset(&mock_pad_input[0], 0, sizeof(mock_pad_input[0]));
+	mock_pad_info_valid[0] = 0;
+	fbneofullpad_input_poll_frame(0);
+	assert(fbneofullpad_player_paddle_active(0) == 1);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT) == 0);
+	mock_pad_state[0] = HOST_PAD_RIGHT;
+	fbneofullpad_input_poll_frame(0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT) == 1);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 32767);
+	mock_pad_state[0] = -1;
+
 	/* Verify swap_ports swaps J1 <-> J2 cleanly (J2 becomes P1/P2, J1 becomes P3/P4) */
+	for (int p = 0; p < 4; p++)
+		fbneofullpad_input_set_port_paddle_mode(p, BMFBP_PORT_PADDLE_ANALOG);
 	bmfbf_cfg.swap_ports = 1;
 	fbneofullpad_input_flush();
 	mock_gpio_pot[0][0] = 0;   /* J1 A -> now P3 (+32767) */
@@ -446,6 +484,8 @@ static void test_4player_paddles(void)
 	assert(fbneofullpad_input_state(2, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 32767);
 
 	/* Verify USB mouse fallback on Port 0 when GPIO paddles are unplugged */
+	for (int p = 0; p < 4; p++)
+		fbneofullpad_input_set_port_paddle_mode(p, BMFBP_PORT_PADDLE_MOUSE);
 	bmfbf_cfg.swap_ports = 0;
 	mock_gpio_pot[0][0] = mock_gpio_pot[0][1] = -1;
 	mock_gpio_pot[1][0] = mock_gpio_pot[1][1] = -1;
@@ -515,6 +555,29 @@ static void test_usb_gamepads_and_joysticks(void)
 	assert(fbneofullpad_input_take_osd_toggle() == 1);
 	assert(fbneofullpad_input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START) == 0);
 	assert(fbneofullpad_input_state(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT) == 0);
+
+	/* Generic USB gamepad with custom axis mapping (8BitDo M30 2.4G: axes 3/4):
+	 * resting axis 0 at minimum (0) must NOT pull Left Stick X to -32767! */
+	mock_pad_state[0] = 0;
+	memset(&mock_pad_input[0], 0, sizeof(mock_pad_input[0]));
+	memset(&mock_pad_info[0], 0, sizeof(mock_pad_info[0]));
+	snprintf(mock_pad_info[0].usb_id, sizeof(mock_pad_info[0].usb_id), "venca3-24");
+	mock_pad_info[0].known = 0;
+	mock_pad_info_valid[0] = 1;
+	mock_pad_input[0].axis_mask = 0x1Fu;
+	mock_pad_input[0].axes[0] = {   0, 0, 255 }; /* Non-stick axis sitting at min */
+	mock_pad_input[0].axes[1] = {   0, 0, 255 };
+	mock_pad_input[0].axes[2] = {   0, 0, 255 };
+	mock_pad_input[0].axes[3] = { 128, 0, 255 }; /* M30 X centered */
+	mock_pad_input[0].axes[4] = { 128, 0, 255 }; /* M30 Y centered */
+	fbneofullpad_input_poll_frame(0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y) == 0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X) == 0);
+	mock_pad_input[0].axes[3] = { 255, 0, 255 }; /* M30 X right */
+	fbneofullpad_input_poll_frame(0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) > 32000);
+	mock_pad_info_valid[0] = 0;
 }
 
 /* ---- Test 6: OSD Controllers & Live 4-Paddle Test rendering -------------- */

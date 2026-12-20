@@ -81,7 +81,8 @@ FBNPAD_OBJS := \
 	$(OBJDIR)/fbneofullpad/fbneofullpad_test.o \
 	$(OBJDIR)/fbneofullpad/input.o \
 	$(OBJDIR)/fbneofullpad/osd.o \
-	$(OBJDIR)/fbneofullpad/gamecfg.o
+	$(OBJDIR)/fbneofullpad/gamecfg.o \
+	$(OBJDIR)/fbneofullpad/gamepad_profiles.o
 
 all: bm7800_test bm2600pad_test fbneofullpad_test
 
@@ -126,6 +127,10 @@ $(OBJDIR)/fbneofullpad/osd.o: $(ROOT)/src/fbneofullpad/osd.cpp libretro.h
 $(OBJDIR)/fbneofullpad/gamecfg.o: $(ROOT)/src/fbneofullpad/gamecfg.cpp $(ROOT)/src/fbneofullpad/gamecfg.h
 	@mkdir -p $(dir $@)
 	$(CXX) $(FBNPAD_CXXFLAGS) -c -o $@ $<
+
+$(OBJDIR)/fbneofullpad/gamepad_profiles.o: $(ROOT)/src/gamepad_profiles.c $(ROOT)/src/gamepad_profiles.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -Wall -Wextra -Wno-unused-parameter -O2 -I$(ROOT)/src -c -o $@ $<
 
 fbneofullpad_test: $(FBNPAD_OBJS)
 	$(CXX) -o $@ $(FBNPAD_OBJS) -lm

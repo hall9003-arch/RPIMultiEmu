@@ -31,6 +31,7 @@
 
 #include "input.h"
 #include "bmfbneo.h"
+#include "../gamepad_profiles.h"
 #include "../host.h"
 #include "../usb_hid_keys.h"
 #include "libretro.h"
@@ -69,6 +70,7 @@ static int     player_paddle_rem[4];
 static int16_t player_paddle_analog[4];
 static int16_t player_paddle_dx[4];
 static int     player_paddle_fire[4];
+static int     port_paddle_mode[4];
 
 /* Physical USB mouse state (fallback on port 0 when GPIO Paddle 0 inactive) */
 static int      usb_mouse_dx = 0;
@@ -118,6 +120,7 @@ void fbneofullpad_input_init(void)
 	memset(player_paddle_active, 0, sizeof(player_paddle_active));
 	memset(player_paddle_analog, 0, sizeof(player_paddle_analog));
 	memset(player_paddle_fire, 0, sizeof(player_paddle_fire));
+	memset(port_paddle_mode, 0, sizeof(port_paddle_mode));
 	reset_paddle_deltas();
 
 	for (int p = 0; p < 2; p++) {
@@ -230,6 +233,40 @@ int fbneofullpad_gpio_port_paddles(int port)
 	if (bmfbf_cfg.joy_mode[port] == BMFBP_GPIO_AUTO)
 		return fbneofullpad_gpio_paddle_present(port) && !gpio_auto_joy_override[port];
 	return 0;
+}
+
+void fbneofullpad_input_set_port_paddle_mode(int player_port, int mode)
+{
+	if (player_port < 0 || player_port >= 4)
+		return;
+	if (mode < BMFBP_PORT_PADDLE_NONE || mode > BMFBP_PORT_PADDLE_ANALOG)
+		mode = BMFBP_PORT_PADDLE_NONE;
+	port_paddle_mode[player_port] = mode;
+}
+
+int fbneofullpad_input_get_port_paddle_mode(int player_port)
+{
+	if (player_port < 0 || player_port >= 4)
+		return BMFBP_PORT_PADDLE_NONE;
+	return port_paddle_mode[player_port];
+}
+
+void fbneofullpad_input_refresh_paddles(void)
+{
+	for (int p = 0; p < 4; p++)
+		player_paddle_active[p] = 0;
+
+	for (int logical_jack = 0; logical_jack < 2; logical_jack++) {
+		int gp = bmfbf_cfg.swap_ports ? (1 - logical_jack) : logical_jack;
+		if (!fbneofullpad_gpio_port_paddles(gp))
+			continue;
+		int pA = logical_jack * 2 + 0;
+		int pB = logical_jack * 2 + 1;
+		if (host_gpio_paddle(gp, 0) >= 0)
+			player_paddle_active[pA] = 1;
+		if (host_gpio_paddle(gp, 1) >= 0)
+			player_paddle_active[pB] = 1;
+	}
 }
 
 int fbneofullpad_player_paddle_active(int player_port)
@@ -408,9 +445,11 @@ void fbneofullpad_input_poll_frame(int osd_open)
 		usb_mouse_dy = 0;
 		usb_mouse_buttons = 0;
 		for (int p = 0; p < 4; p++) {
+			player_paddle_analog[p] = 0;
 			player_paddle_dx[p] = 0;
 			player_paddle_fire[p] = 0;
 		}
+		fbneofullpad_input_refresh_paddles();
 		reset_paddle_deltas();
 		return;
 	}
@@ -432,14 +471,26 @@ void fbneofullpad_input_poll_frame(int osd_open)
 
 			struct host_pad_input pi;
 			if (host_pad_input(i, &pi)) {
-				if (pi.axis_mask & (1u << 0))
-					analog_lx[p] = normalize_usb_axis(&pi.axes[0]);
-				if (pi.axis_mask & (1u << 1))
-					analog_ly[p] = normalize_usb_axis(&pi.axes[1]);
-				if (pi.axis_mask & (1u << 2))
-					analog_rx[p] = normalize_usb_axis(&pi.axes[2]);
-				if (pi.axis_mask & (1u << 3))
-					analog_ry[p] = normalize_usb_axis(&pi.axes[3]);
+				struct host_pad_info pinfo;
+				int ax_lx = 0, ax_ly = 1, ax_rx = 2, ax_ry = 3;
+				int has_right_stick = 1;
+				if (host_pad_info(i, &pinfo) && !pinfo.known) {
+					const struct bma_gamepad_profile *prof =
+						BMA_GamepadProfile(pinfo.usb_id, 0);
+					ax_lx = prof->axis_x;
+					ax_ly = prof->axis_y;
+					has_right_stick = 0;
+				}
+				if (ax_lx >= 0 && ax_lx < HOST_PAD_AXES && (pi.axis_mask & (1u << ax_lx)))
+					analog_lx[p] = normalize_usb_axis(&pi.axes[ax_lx]);
+				if (ax_ly >= 0 && ax_ly < HOST_PAD_AXES && (pi.axis_mask & (1u << ax_ly)))
+					analog_ly[p] = normalize_usb_axis(&pi.axes[ax_ly]);
+				if (has_right_stick) {
+					if (pi.axis_mask & (1u << ax_rx))
+						analog_rx[p] = normalize_usb_axis(&pi.axes[ax_rx]);
+					if (pi.axis_mask & (1u << ax_ry))
+						analog_ry[p] = normalize_usb_axis(&pi.axes[ax_ry]);
+				}
 			}
 		}
 	}
@@ -448,6 +499,7 @@ void fbneofullpad_input_poll_frame(int osd_open)
 	int gain = spinner_gain_pct(bmfbf_cfg.paddle_range);
 	for (int p = 0; p < 4; p++) {
 		player_paddle_active[p] = 0;
+		player_paddle_analog[p] = 0;
 		player_paddle_dx[p] = 0;
 		player_paddle_fire[p] = 0;
 	}
@@ -594,7 +646,8 @@ int16_t fbneofullpad_input_state(unsigned port, unsigned device, unsigned index,
 	}
 
 	if (base == RETRO_DEVICE_MOUSE && port < 4) {
-		if (player_paddle_active[port]) {
+		if (player_paddle_active[port] &&
+		    port_paddle_mode[port] == BMFBP_PORT_PADDLE_MOUSE) {
 			switch (id) {
 			case RETRO_DEVICE_ID_MOUSE_X:    return player_paddle_dx[port];
 			case RETRO_DEVICE_ID_MOUSE_Y:    return 0;
@@ -602,7 +655,7 @@ int16_t fbneofullpad_input_state(unsigned port, unsigned device, unsigned index,
 			default: return 0;
 			}
 		}
-		/* Physical USB mouse fallback on Player 1 when GPIO Paddle 0 is inactive */
+		/* Physical USB mouse fallback on Player 1 when GPIO Paddle 0 is not routed to Mouse */
 		if (port == 0) {
 			switch (id) {
 			case RETRO_DEVICE_ID_MOUSE_X:      return (int16_t)usb_mouse_dx;
@@ -617,7 +670,8 @@ int16_t fbneofullpad_input_state(unsigned port, unsigned device, unsigned index,
 	}
 
 	if (base == RETRO_DEVICE_POINTER && port < 4) {
-		if (player_paddle_active[port]) {
+		if (player_paddle_active[port] &&
+		    port_paddle_mode[port] == BMFBP_PORT_PADDLE_ANALOG) {
 			switch (id) {
 			case RETRO_DEVICE_ID_POINTER_X:       return player_paddle_analog[port];
 			case RETRO_DEVICE_ID_POINTER_Y:       return 0;
@@ -631,7 +685,8 @@ int16_t fbneofullpad_input_state(unsigned port, unsigned device, unsigned index,
 	if (base == RETRO_DEVICE_ANALOG && port < 4) {
 		if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
 			if (id == RETRO_DEVICE_ID_ANALOG_X) {
-				if (player_paddle_active[port])
+				if (player_paddle_active[port] &&
+				    port_paddle_mode[port] == BMFBP_PORT_PADDLE_ANALOG)
 					return player_paddle_analog[port];
 				if (analog_lx[port] != 0)
 					return analog_lx[port];

@@ -90,10 +90,12 @@ struct port_ctrl_caps {
 	int has_mouse_any;
 	int has_analog;
 };
+#define APPLIED_DEV_UNKNOWN 0xFFFFFFFFu
+
 static struct port_ctrl_caps port_caps[4];
 static unsigned applied_port_dev[4] = {
-	RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD,
-	RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD
+	APPLIED_DEV_UNKNOWN, APPLIED_DEV_UNKNOWN,
+	APPLIED_DEV_UNKNOWN, APPLIED_DEV_UNKNOWN
 };
 
 /* Video geometry & rotation reported by FBNeo */
@@ -155,7 +157,8 @@ static void reset_port_caps(void)
 	memset(port_caps, 0, sizeof(port_caps));
 	for (int p = 0; p < 4; p++) {
 		port_caps[p].default_id = RETRO_DEVICE_JOYPAD;
-		applied_port_dev[p] = RETRO_DEVICE_JOYPAD;
+		applied_port_dev[p] = APPLIED_DEV_UNKNOWN;
+		fbneofullpad_input_set_port_paddle_mode(p, BMFBP_PORT_PADDLE_NONE);
 	}
 }
 
@@ -204,29 +207,52 @@ static void record_controller_info(const struct retro_controller_info *info)
 				}
 			}
 		}
-		applied_port_dev[p] = c->default_id;
+		/* Keep applied_port_dev[p] = APPLIED_DEV_UNKNOWN so sync_port_devices()
+		 * always calls retro_set_controller_port_device() for the newly loaded
+		 * game instead of assuming FBNeo reset its internal port device array. */
 	}
 }
 
-static unsigned choose_port_device(int port)
+static unsigned choose_port_device(int port, int *out_paddle_mode)
 {
 	const struct port_ctrl_caps *c = &port_caps[port];
-	if (!fbneofullpad_player_paddle_active(port))
+	if (!fbneofullpad_player_paddle_active(port)) {
+		if (out_paddle_mode)
+			*out_paddle_mode = BMFBP_PORT_PADDLE_NONE;
 		return c->default_id;
+	}
 
 	if (bmfbf_cfg.paddle_route == BMFBP_PADDLE_ROUTE_ANALOG) {
+		if (out_paddle_mode)
+			*out_paddle_mode = BMFBP_PORT_PADDLE_ANALOG;
 		return c->has_analog ? c->analog_id : c->default_id;
 	}
 
 	/* Auto or Mouse/Spinner routing: prefer FBNeo's "Mouse (ball only)" so
 	 * real CX30 paddle rotation drives 1:1 relative spinner/dial movement
-	 * while RetroPad fire/start/coin buttons remain active! */
-	if (c->has_mouse_ball)
+	 * while RetroPad fire/start/coin buttons remain active, without leaking
+	 * paddle pot position into RETRO_DEVICE_ANALOG. */
+	if (c->has_mouse_ball) {
+		if (out_paddle_mode)
+			*out_paddle_mode = BMFBP_PORT_PADDLE_MOUSE;
 		return c->mouse_ball_id;
-	if (c->has_mouse_any)
+	}
+	if (c->has_mouse_any) {
+		if (out_paddle_mode)
+			*out_paddle_mode = BMFBP_PORT_PADDLE_MOUSE;
 		return c->mouse_any_id;
-	if (c->has_analog)
+	}
+	if (bmfbf_cfg.paddle_route == BMFBP_PADDLE_ROUTE_AUTO && c->has_analog) {
+		if (out_paddle_mode)
+			*out_paddle_mode = BMFBP_PORT_PADDLE_ANALOG;
 		return c->analog_id;
+	}
+
+	/* Standard digital joystick / gamepad game: keep paddles out of
+	 * RETRO_DEVICE_ANALOG and RETRO_DEVICE_MOUSE so an off-center paddle
+	 * knob never pulls Left/Right or overrides USB controllers. */
+	if (out_paddle_mode)
+		*out_paddle_mode = BMFBP_PORT_PADDLE_NONE;
 	return c->default_id;
 }
 
@@ -235,7 +261,9 @@ static void sync_port_devices(void)
 	if (!game_loaded)
 		return;
 	for (int p = 0; p < 4; p++) {
-		unsigned want = choose_port_device(p);
+		int paddle_mode = BMFBP_PORT_PADDLE_NONE;
+		unsigned want = choose_port_device(p, &paddle_mode);
+		fbneofullpad_input_set_port_paddle_mode(p, paddle_mode);
 		if (want != applied_port_dev[p]) {
 			retro_set_controller_port_device((unsigned)p, want);
 			applied_port_dev[p] = want;
@@ -248,6 +276,8 @@ const char *fbneofullpad_port_device_desc(int port)
 	if (port < 0 || port >= 4)
 		return "None";
 	unsigned id = applied_port_dev[port];
+	if (id == APPLIED_DEV_UNKNOWN)
+		return "None";
 	const struct port_ctrl_caps *c = &port_caps[port];
 	for (int i = 0; i < c->count; i++) {
 		if (c->types[i].id == id)
@@ -264,6 +294,7 @@ void fbneofullpad_apply_controller_modes(void)
 	fbneofullpad_gpio_auto_reset(0);
 	fbneofullpad_gpio_auto_reset(1);
 	fbneofullpad_gpio_auto_update();
+	fbneofullpad_input_refresh_paddles();
 	sync_port_devices();
 }
 
@@ -847,6 +878,8 @@ int fbneofullpad_load_rom(const char *path)
 	int saved_slot = bmfbf_cfg.state_slot;
 
 	if (game_loaded) {
+		for (int p = 0; p < 4; p++)
+			retro_set_controller_port_device((unsigned)p, RETRO_DEVICE_JOYPAD);
 		retro_unload_game();
 		game_loaded = 0;
 	}
@@ -936,6 +969,11 @@ int fbneofullpad_load_rom(const char *path)
 void fbneofullpad_reset(void)
 {
 	if (game_loaded) {
+		for (int p = 0; p < 4; p++)
+			applied_port_dev[p] = APPLIED_DEV_UNKNOWN;
+		fbneofullpad_input_flush();
+		fbneofullpad_input_poll_frame(0);
+		sync_port_devices();
 		retro_reset();
 		fbneofullpad_show_toast("Game Reset");
 	}
@@ -1080,8 +1118,11 @@ void fbneofullpad_main(void)
 		if (core_shutdown_req) {
 			core_shutdown_req = 0;
 			if (game_loaded) {
+				for (int p = 0; p < 4; p++)
+					retro_set_controller_port_device((unsigned)p, RETRO_DEVICE_JOYPAD);
 				retro_unload_game();
 				game_loaded = 0;
+				reset_port_caps();
 				int slot = bmfbf_cfg.state_slot;
 				bmfbf_cfg = global_cfg;
 				bmfbf_cfg.state_slot = slot;
