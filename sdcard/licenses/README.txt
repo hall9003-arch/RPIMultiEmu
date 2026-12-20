@@ -44,9 +44,9 @@ Emulator Cores
   RP2040-Zero 4-paddle support:
   GNU GPL v2.0 (Stella.txt, GPL-2.0.txt)
   Uses miniz (Rich Geldreich / RAD Game Tools / Valve Software, MIT; miniz.txt)
-- BMFBNeo & BMFBNeoFull — FinalBurn Neo arcade & full-romset emulator cores
-  (libretro/FBNeo by the FinalBurn Neo Team, incorporating MAME CPU/sound cores
-  and drivers):
+- FBNeoFullPad — FinalBurn Neo full-romset emulator core with Dual DE-9 GPIO
+  joystick, RP2040-Zero 4-paddle, and per-game config support (libretro/FBNeo
+  by the FinalBurn Neo Team, incorporating MAME CPU/sound cores and drivers):
   Non-commercial FBNeo / MAME license (see FBNeo.txt)
 
 Corresponding Source Code

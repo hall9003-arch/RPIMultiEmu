@@ -49,9 +49,12 @@
 #ifndef EMU_ENTRY_FN
 #define EMU_ENTRY_FN bm7800_main
 #endif
+#ifndef EMU_GPIO_DEFAULT
+#define EMU_GPIO_DEFAULT false
+#endif
 
 extern "C" {
-// Emulator entry point on core 1 (bm7800_main, bmcoleco_main, bm2600_main, bmfbneo_main, or bmfbneofull_main).
+// Emulator entry point on core 1 (bm7800_main, bmcoleco_main, bm2600_main, or fbneofullpad_main).
 void EMU_ENTRY_FN(void);
 }
 
@@ -270,7 +273,7 @@ bool CKernel::Initialize(void) {
   mPi4Sound.Initialize(&mInterrupt, volume, sound_output);
   mLog.Flush();
 
-  if (mOptions.GetBool("gpio_joysticks", false)) {
+  if (mOptions.GetBool("gpio_joysticks", EMU_GPIO_DEFAULT)) {
     SetupGPIOJoysticks();
 #if RASPPI >= 5
     SetupGPIOPaddles();
@@ -981,6 +984,18 @@ int CKernel::GpioPaddle(int port, int paddle) {
 #endif
 }
 
+int CKernel::GpioPaddlesOnline(void) {
+#if RASPPI >= 5
+  if (!m_bGPIOPaddles) {
+    return 0;
+  }
+  uint64_t packed = __atomic_load_n(&m_GpioPaddlesPacked, __ATOMIC_ACQUIRE);
+  return (packed & (UINT64_C(1) << 32)) != 0 ? 1 : 0;
+#else
+  return 0;
+#endif
+}
+
 //
 // Video
 //
@@ -1266,6 +1281,10 @@ int host_gpio_joystick(int port) { return CKernel::Get()->GpioJoystick(port); }
 
 int host_gpio_paddle(int port, int paddle) {
   return CKernel::Get()->GpioPaddle(port, paddle);
+}
+
+int host_gpio_paddles_online(void) {
+  return CKernel::Get()->GpioPaddlesOnline();
 }
 
 void host_reboot(void) { CKernel::Get()->Reboot(); }

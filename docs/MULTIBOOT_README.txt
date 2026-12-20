@@ -1,6 +1,6 @@
 RPIMultiEmu — Bare-Metal Multi-Boot SD Card (Pi 5)
 ==================================================
-Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Arcade (BMFBNeo) + FinalBurn Neo Full (BMFBNeoFull)
+Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Full + Paddles (FBNeoFullPad)
 
 Quick Start
 -----------
@@ -45,28 +45,26 @@ Per-System Subdirectory Layout
     /atari2600/states/     Save states (.s0 - .s9)
     SD:/bm2600pad.cfg      Saved settings (OSD -> Save Settings)
 
-- FinalBurn Neo Arcade (BMFBNeo / libretro FBNeo Arcade):
-    /fbneo/roms/           Arcade ROM sets: .zip .7z (FBNeo set)
-    /fbneo/bios/           Shared BIOS archives (neogeo.zip, pgm.zip, qsound.zip...)
-    /fbneo/states/         Save states (.s0 - .s9)
-    /fbneo/saves/          Arcade NVRAM, EEPROM, and high scores
-
-- FinalBurn Neo Full Romset (BMFBNeoFull / libretro FBNeo Full):
-    /fbneofull/roms/       Full FBNeo romset: .zip .7z .chd .cue .ccd .m3u
+- FinalBurn Neo Full + Paddles (FBNeoFullPad / libretro FBNeo Full,
+  gpio_joysticks=1 joy1_mode=auto joy2_mode=auto):
+    /fbneofullpad/roms/    Full FBNeo romset: .zip .7z .chd .cue .ccd .m3u
                            (Arcade + console subfolders: megadrive, s32x, segacd,
                             sms, gamegear, sg1000, nes, fds, snes, gba, pce, tg16,
                             sgx, pcecd, neocd, ngp, coleco, msx, spectrum, channelf,
                             astrocade, atari2600 — or prefixed zips like md_*.zip)
-    /fbneofull/bios/       Shared arcade & console BIOS archives (neogeo.zip, pgm.zip,
+    /fbneofullpad/bios/    Shared arcade & console BIOS archives (neogeo.zip, pgm.zip,
                            neocdz.zip, pce_scdsys.zip, segacd.zip, fdsbios.zip...)
-    /fbneofull/states/     Save states (.s0 - .s9)
-    /fbneofull/saves/      NVRAM, EEPROM, SRAM, and high scores
+    /fbneofullpad/states/  Save states (.s0 - .s9)
+    /fbneofullpad/saves/   NVRAM, EEPROM, SRAM, and high scores
+    /fbneofullpad/configs/ Per-game config overrides (<romname>.cfg, pre-seeded with
+                           warlords.cfg for Wide 1.35x paddle sweep)
+    SD:/fbneofullpad.cfg   Global saved settings (OSD -> Save Global Settings)
 
 Boot Menu Controls
 ------------------
 - Up / Down (or D-Pad / Left Stick / GPIO Port 1):  Select system or option
 - Enter / Space / Gamepad A or B / GPIO Fire:       Boot selected system
-- Number keys 1 / 2 / 3 / 4 / 5 / 6 / 7:            Quick-launch system 1-7
+- Number keys 1 / 2 / 3 / 4 / 5 / 6:                Quick-launch system 1-6
 - Left / Right on "Auto-Boot Last System":          Off, 3s, 5s, or 10s
 - Returning to Boot Menu:                           Select "Reboot" in any emulator
                                                     (or power-cycle the Pi)
@@ -99,29 +97,35 @@ Atari 2600 (BM2600Pad / Stella) Controls
                    paddles are not active)
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L
 
-FinalBurn Neo (BMFBNeo & BMFBNeoFull) Controls
-----------------------------------------------
+FinalBurn Neo Full + Paddles (FBNeoFullPad) Controls
+----------------------------------------------------
 - OSD Menu:        F1 / Esc (Keyboard) | Home or Select+Start (Gamepad)
 - Player 1:        Arrows, Z/Space/LCtrl (Btn 1), X/LAlt (Btn 2),
                    A/LShift (Btn 3), S (Btn 4), Q (Btn 5), W (Btn 6)
-                   5/RShift (Coin/Select), 1/Enter (Start), 6/2 (P2 Coin/Start)
-                   Gamepad (P1-P4): D-Pad, A/B/X/Y/L/R (+ L2/R2/L3/R3 in Full),
+                   5/6/7/8 or RShift (Coin P1-P4), 1/2/3/4 or Enter (Start P1-P4)
+                   Gamepad (P1-P4): D-Pad + Dual Analog, A/B/X/Y/L/R/L2/R2/L3/R3,
                                     Select (Coin/Select), Start (Start)
-- Service / Test:  F2 (Keyboard) or Hold Start (when enabled in Options)
+- GPIO Joysticks & 4 Paddles (BM800Pad Dual DE-9 + RP2040-Zero UART3 GPIO 9):
+                   Auto-detected per port by default (joy1_mode=auto joy2_mode=auto).
+                   Supports 2 DE-9 joysticks (1- or 2-button), 1 joystick + 2 paddles,
+                   or all 4 Atari CX30 paddles (P1-P4) with dynamic Mouse (ball only)
+                   / Classic switching and Live Controller & 4-Paddle Test in OSD.
+- Per-Game Config: Main Menu -> Save Game Settings / Reset Game Settings writes or
+                   removes /fbneofullpad/configs/<romname>.cfg.
+- Service / Test:  F2 (Keyboard) or Hold Start (when enabled in Core Options)
 - Quick Save/Load: F7 / F8 | Gamepad Select+R / Select+L | F3 (Reset)
-- Trackball/Gun:   USB Mouse movement + Left/Right Click
+- Trackball/Gun:   USB Mouse movement + Left/Right Click (P1 fallback when GPIO Paddle 0 absent)
 
 How Multi-Boot Works
 --------------------
 Normal power-on boots bootmenu-rpi5.img on Raspberry Pi 5.
 Selecting a system writes a one-shot SD:/tryboot.txt and triggers Raspberry Pi
 hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
-  - bm7800-rpi5.img     (cmdline-bm7800.txt)
-  - bm800pad-rpi5.img   (cmdline-bm800pad.txt)
-  - bmc64-rpi5.img      (cmdline-bmc64.txt)
-  - bmcoleco-rpi5.img   (cmdline-bmcoleco.txt)
-  - bm2600pad-rpi5.img  (cmdline-bm2600pad.txt)
-  - bmfbneo-rpi5.img     (cmdline-bmfbneo.txt)
-  - bmfbneofull-rpi5.img (cmdline-bmfbneofull.txt)
+  - bm7800-rpi5.img       (cmdline-bm7800.txt)
+  - bm800pad-rpi5.img     (cmdline-bm800pad.txt)
+  - bmc64-rpi5.img        (cmdline-bmc64.txt)
+  - bmcoleco-rpi5.img     (cmdline-bmcoleco.txt)
+  - bm2600pad-rpi5.img    (cmdline-bm2600pad.txt)
+  - fbneofullpad-rpi5.img (cmdline-fbneofullpad.txt)
 Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

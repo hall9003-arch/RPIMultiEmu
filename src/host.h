@@ -168,6 +168,10 @@ int host_gpio_joystick(int port);
    that channel (0xFF sentinel). */
 int host_gpio_paddle(int port, int paddle);
 
+/* Returns 1 if the RP2040-Zero UART3 bridge has delivered a valid frame within
+   the last 500 ms (even if all 4 paddle channels are currently 0xFF/unplugged). */
+int host_gpio_paddles_online(void);
+
 /* Mouse buttons. */
 #define HOST_MOUSE_LEFT   0x01
 #define HOST_MOUSE_RIGHT  0x02

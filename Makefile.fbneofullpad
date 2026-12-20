@@ -1,15 +1,19 @@
 #
-# Makefile.fbneo - builds the bare-metal BMFBNeo (FinalBurn Neo Arcade) kernel
-# image for Raspberry Pi 4 and Raspberry Pi 5 (64-bit).
+# Makefile.fbneofullpad - builds the bare-metal FBNeoFullPad (Full FinalBurn Neo
+# Complete Romset + Raspberry Pi 5 GPIO Joysticks & 4-Player Paddles + Per-Game
+# Configs) kernel image for Raspberry Pi 5 (and Pi 4) in RPIMultiEmu.
 #
-#   pi4 -> make -f Makefile.fbneo TARGET=bmfbneo-rpi4
-#   pi5 -> make -f Makefile.fbneo TARGET=bmfbneo-rpi5
+# Compiles upstream FBNeo's Makefile.common + Makefile.all without
+# SUPPORT_SPLIT_DRIVER so every arcade board, console, and home computer
+# supported by FinalBurn Neo is built in.
+#
+#   pi5 -> make -f Makefile.fbneofullpad TARGET=fbneofullpad-rpi5
 #
 
 ROOT := $(CURDIR)
 
 ifeq ($(wildcard third_party/circle-stdlib/Config.mk),)
-$(error circle-stdlib is not configured. Run ./make_all.sh pi4 or ./make_all.sh pi5 first)
+$(error circle-stdlib is not configured. Run ./make_all.sh pi5 first)
 endif
 
 ifeq ($(wildcard third_party/fbneo/src/burner/libretro/libretro.cpp),)
@@ -20,24 +24,25 @@ include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
 ifeq ($(filter 4 5,$(RASPPI)),)
-$(error BMFBNeo supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
+$(error FBNeoFullPad supports Raspberry Pi 4 and 5 only (RASPPI=$(RASPPI)))
 endif
 
 RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
 RPIMULTIEMU_GIT     ?= $(shell sh tools/version.sh --git)
 
 ifeq ($(RASPPI),4)
-TARGET ?= bmfbneo-rpi4
+TARGET ?= fbneofullpad-rpi4
 else
-TARGET ?= bmfbneo-rpi5
+TARGET ?= fbneofullpad-rpi5
 endif
 
-BUILD := build/fbneo
+BUILD := build/fbneofullpad
 
 .DEFAULT_GOAL :=
 
 OBJS = src/main.o $(BUILD)/kernel.o $(BUILD)/logging.o src/options.o src/gamepad_profiles.o \
-       src/fbneo/platform.o src/fbneo/input.o src/fbneo/osd.o src/fbneo/compat.o \
+       src/fbneofullpad/platform.o src/fbneofullpad/input.o src/fbneofullpad/osd.o \
+       src/fbneofullpad/gamecfg.o src/fbneofullpad/compat.o \
        src/port/fswrap.o \
        src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o \
        src/av/video.o src/av/sound.o src/av/hdmisound.o src/av/scaler.o \
@@ -63,12 +68,15 @@ LDFLAGS += --wrap=stat --gc-sections
 
 EMU_DEFINES = -DRPIMULTIEMU_VERSION=\"$(RPIMULTIEMU_VERSION)\" \
               -DRPIMULTIEMU_GIT=\"$(RPIMULTIEMU_GIT)\" \
-              -DEMU_NAME=\"BMFBNeo\" \
-              -DEMU_TAG=\"bmfbneo\" \
-              -DEMU_CORE_LABEL=\"FBNeo\" \
-              -DEMU_CFG_FILE=\"SD:/bmfbneo.cfg\" \
-              -DEMU_LOG_FILE=\"/bmfbneo.log\" \
-              -DEMU_ENTRY_FN=bmfbneo_main \
+              -DFBNEOFULLPAD_VERSION=\"$(RPIMULTIEMU_VERSION)\" \
+              -DFBNEOFULLPAD_GIT=\"$(RPIMULTIEMU_GIT)\" \
+              -DEMU_NAME=\"FBNeoFullPad\" \
+              -DEMU_TAG=\"fbneofullpad\" \
+              -DEMU_CORE_LABEL=\"FBNeo-Full\" \
+              -DEMU_CFG_FILE=\"SD:/fbneofullpad.cfg\" \
+              -DEMU_LOG_FILE=\"/fbneofullpad.log\" \
+              -DEMU_ENTRY_FN=fbneofullpad_main \
+              -DEMU_GPIO_DEFAULT=true \
               -DEMU_VIDEO_RGB565 \
               -DEMU_MAX_FB_W=640 \
               -DEMU_MAX_FB_H=480
@@ -81,7 +89,7 @@ CPPFLAGS += $(EMU_DEFINES)
 CIRCLE_CFLAGS_SNAP   := $(CFLAGS)
 CIRCLE_CPPFLAGS_SNAP := $(CPPFLAGS)
 
-# Configure FBNeo's Makefile.common for bare-metal static integration.
+# Configure FBNeo's full Makefile.common + Makefile.all for bare-metal static integration.
 MAIN_FBNEO_DIR      := third_party/fbneo/src
 platform            := unix
 STATIC_LINKING      := 0
@@ -96,65 +104,87 @@ SUPPORT_LARGE_FILES := 1
 AUTOGEN_DATS        := 0
 
 include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.common
-include src/fbneo/fbneo_arcade.mk
+include $(MAIN_FBNEO_DIR)/burner/libretro/Makefile.all
 
 # Restore Circle's clean flags for our own C/C++ files.
 CFLAGS   := $(CIRCLE_CFLAGS_SNAP)
 CPPFLAGS := $(CIRCLE_CPPFLAGS_SNAP)
 
+# Always ensure generated m68kops.c is included even on a clean build before
+# host code generation runs.
+ifeq ($(filter $(M68K_CPU_DIR)/m68kops.c,$(SOURCES_C)),)
+SOURCES_C += $(M68K_CPU_DIR)/m68kops.c
+endif
+
 # Exclude libretro-common/features/features_cpu.c (provided natively via
-# Circle's hardware timer in src/fbneo/compat.c).
+# Circle's hardware timer in src/fbneofullpad/compat.c).
 SOURCES_C := $(filter-out $(LIBRETRO_COMM_DIR)/features/features_cpu.c,$(SOURCES_C))
 
-FBNEO_C_OBJS    := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
-FBNEO_CXX_OBJS  := $(patsubst $(MAIN_FBNEO_DIR)/%.cpp,$(BUILD)/fbn/%.o,$(SOURCES_CXX))
-FBNEO_LIB       := $(BUILD)/libfbneo.a
-FBNEO_GEN_STAMP := $(FBNEO_GENERATED_DIR)/.bmfbneo_arcade_gen
-FBNEO_INCFLAGS  := $(foreach dir,$(INCLUDE_DIRS),-I $(dir))
+FBNEO_C_OBJS       := $(patsubst $(MAIN_FBNEO_DIR)/%.c,$(BUILD)/fbn/%.o,$(SOURCES_C))
+FBNEO_CXX_OBJS     := $(patsubst $(MAIN_FBNEO_DIR)/%.cpp,$(BUILD)/fbn/%.o,$(SOURCES_CXX))
+FBNEO_LIB          := $(BUILD)/libfbneofull.a
+FBNEO_FULL_GEN_DIR := $(BUILD)/gen
+FBNEO_GEN_STAMP    := $(FBNEO_FULL_GEN_DIR)/.fbneofullpad_gen
+
+FBNEO_INCFLAGS := -I $(FBNEO_FULL_GEN_DIR) $(foreach dir,$(INCLUDE_DIRS),-I $(dir))
 
 # Port files include libretro.h from FBNeo's libretro-common.
-src/fbneo/%.o src/fbneo/%.d: CPPFLAGS += -I src/fbneo -I $(LIBRETRO_COMM_DIR)/include
-src/fbneo/%.o src/fbneo/%.d: CFLAGS   += -I src/fbneo -I $(LIBRETRO_COMM_DIR)/include
+src/fbneofullpad/%.o src/fbneofullpad/%.d: CPPFLAGS += -I src/fbneofullpad -I $(LIBRETRO_COMM_DIR)/include
+src/fbneofullpad/%.o src/fbneofullpad/%.d: CFLAGS   += -I src/fbneofullpad -I $(LIBRETRO_COMM_DIR)/include
 
-# Emulator-specific kernel.o and logging.o compiled into build/fbneo/.
+# Emulator-specific kernel.o and logging.o compiled into build/fbneofullpad/.
 $(BUILD)/kernel.o: src/kernel.cpp
 	@mkdir -p $(dir $@)
-	@echo "  CPP   $< (BMFBNeo)"
+	@echo "  CPP   $< (FBNeoFullPad)"
 	@$(CPP) $(CPPFLAGS) -c -o $@ $<
 
 $(BUILD)/logging.o: src/logging.cpp
 	@mkdir -p $(dir $@)
-	@echo "  CPP   $< (BMFBNeo)"
+	@echo "  CPP   $< (FBNeoFullPad)"
 	@$(CPP) $(CPPFLAGS) -c -o $@ $<
 
-# ---- Host code-generation step (driverlist.h, m68kops.c, ctv.h, etc.) -----
+# ---- Host code-generation step (full driverlist.h + shared lookup tables) --
 $(FBNEO_GEN_STAMP):
-	@echo "  GEN   FBNeo arcade driverlist.h & lookup tables..."
-	$(if $(shell mkdir -p $(FBNEO_GENERATED_DIR) $(BUILD)/gen),)
-	$(file >$(BUILD)/gen/sources.txt,$(SOURCES_CXX))
-	@tr ' ' '\n' < $(BUILD)/gen/sources.txt > $(BUILD)/gen/sources_lines.txt
-	@perl $(FBNEO_SCRIPTS_DIR)/gamelist.pl -o $(FBNEO_GENERATED_DIR)/driverlist.h \
-	      -l $(BUILD)/gen/gamelist.txt -f $(BUILD)/gen/sources_lines.txt >/dev/null
-	@perl $(FBNEO_SCRIPTS_DIR)/neo_sprite_func.pl -o $(FBNEO_GENERATED_DIR)/neo_sprite_func.h >/dev/null
-	@perl $(FBNEO_SCRIPTS_DIR)/psikyo_tile_func.pl -o $(FBNEO_GENERATED_DIR)/psikyo_tile_func.h >/dev/null
-	@perl $(FBNEO_SCRIPTS_DIR)/cave_sprite_func.pl -o $(FBNEO_GENERATED_DIR)/cave_sprite_func.h >/dev/null
-	@perl $(FBNEO_SCRIPTS_DIR)/cave_tile_func.pl -o $(FBNEO_GENERATED_DIR)/cave_tile_func.h >/dev/null
-	@perl $(FBNEO_SCRIPTS_DIR)/toa_gp9001_func.pl -o $(FBNEO_GENERATED_DIR)/toa_gp9001_func.h >/dev/null
-	@g++ -O2 -o $(BUILD)/gen/pgmspritecreate $(FBNEO_BURN_DRIVERS_DIR)/pgm/pgm_sprite_create.cpp
-	@$(BUILD)/gen/pgmspritecreate > $(FBNEO_GENERATED_DIR)/pgm_sprite.h
-	@gcc -O2 -o $(BUILD)/gen/m68kmake $(FBNEO_CPU_DIR)/m68k/m68kmake.c
-	@$(BUILD)/gen/m68kmake $(FBNEO_CPU_DIR)/m68k/ $(FBNEO_CPU_DIR)/m68k/m68k_in.c >/dev/null
-	@g++ -O2 -o $(BUILD)/gen/ctvmake $(FBNEO_BURN_DRIVERS_DIR)/capcom/ctv_make.cpp
-	@$(BUILD)/gen/ctvmake > $(FBNEO_GENERATED_DIR)/ctv.h
+	@echo "  GEN   FBNeo FULL driverlist.h & lookup tables..."
+	$(if $(shell mkdir -p $(FBNEO_GENERATED_DIR) $(FBNEO_FULL_GEN_DIR)),)
+	$(file >$(FBNEO_FULL_GEN_DIR)/sources.txt,$(SOURCES_CXX))
+	@tr ' ' '\n' < $(FBNEO_FULL_GEN_DIR)/sources.txt > $(FBNEO_FULL_GEN_DIR)/sources_lines.txt
+	@perl $(FBNEO_SCRIPTS_DIR)/gamelist.pl -o $(FBNEO_FULL_GEN_DIR)/driverlist.h \
+	      -l $(FBNEO_FULL_GEN_DIR)/gamelist.txt -f $(FBNEO_FULL_GEN_DIR)/sources_lines.txt >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/neo_sprite_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/neo_sprite_func.pl -o $(FBNEO_GENERATED_DIR)/neo_sprite_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/psikyo_tile_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/psikyo_tile_func.pl -o $(FBNEO_GENERATED_DIR)/psikyo_tile_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/cave_sprite_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/cave_sprite_func.pl -o $(FBNEO_GENERATED_DIR)/cave_sprite_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/cave_tile_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/cave_tile_func.pl -o $(FBNEO_GENERATED_DIR)/cave_tile_func.h >/dev/null
+	@[ -f $(FBNEO_GENERATED_DIR)/toa_gp9001_func.h ] || \
+	      perl $(FBNEO_SCRIPTS_DIR)/toa_gp9001_func.pl -o $(FBNEO_GENERATED_DIR)/toa_gp9001_func.h >/dev/null
+	@if [ ! -f $(FBNEO_GENERATED_DIR)/pgm_sprite.h ]; then \
+	      g++ -O2 -o $(FBNEO_FULL_GEN_DIR)/pgmspritecreate $(FBNEO_BURN_DRIVERS_DIR)/pgm/pgm_sprite_create.cpp && \
+	      $(FBNEO_FULL_GEN_DIR)/pgmspritecreate > $(FBNEO_GENERATED_DIR)/pgm_sprite.h; \
+	fi
+	@if [ ! -f $(FBNEO_CPU_DIR)/m68k/m68kops.c ]; then \
+	      gcc -O2 -o $(FBNEO_FULL_GEN_DIR)/m68kmake $(FBNEO_CPU_DIR)/m68k/m68kmake.c && \
+	      $(FBNEO_FULL_GEN_DIR)/m68kmake $(FBNEO_CPU_DIR)/m68k/ $(FBNEO_CPU_DIR)/m68k/m68k_in.c >/dev/null; \
+	fi
+	@if [ ! -f $(FBNEO_GENERATED_DIR)/ctv.h ]; then \
+	      g++ -O2 -o $(FBNEO_FULL_GEN_DIR)/ctvmake $(FBNEO_BURN_DRIVERS_DIR)/capcom/ctv_make.cpp && \
+	      $(FBNEO_FULL_GEN_DIR)/ctvmake > $(FBNEO_GENERATED_DIR)/ctv.h; \
+	fi
 	@touch $@
 
-# ---- FBNeo core C & C++ compilation into build/fbneo/libfbneo.a -----------
+# ---- Full FBNeo core C & C++ compilation into build/fbneofullpad/libfbneofull.a
+# Note: SUPPORT_SPLIT_DRIVER is intentionally NOT defined so burn.h enables
+# every BUILD_* family (all Arcade boards + Mega Drive/32X/CD, NES/FDS, SNES,
+# GBA, PC Engine/TG16/SGX/CD, SMS/GG/SG-1000, Coleco, MSX1, ZX Spectrum,
+# Channel F, Astrocade, Atari 2600, Neo Geo Pocket, Neo Geo CD).
 FBNEO_COMMON_DEFINES := -D__LIBRETRO__ -DLSB_FIRST -DUSE_SPEEDHACKS -DNDEBUG \
 	-DHAVE_UNISTD_H -D_FILE_OFFSET_BITS=64 \
 	-DINCLUDE_7Z_SUPPORT -DZ7_PPMD_SUPPORT -DZ7_ST \
 	-DINCLUDE_CHD_SUPPORT -DUSE_LIBRETRO_VFS -DCHDR_SYSTEM_ZLIB \
-	-DGIT_VERSION=\"9ca62ce\" -DGIT_DATE=\"261211\" \
-	$(FBNEO_ARCADE_DEFINES)
+	-DGIT_VERSION=\"9ca62ce\" -DGIT_DATE=\"261219\"
 
 FBNEO_C_FLAGS   = $(FBNEO_INCFLAGS) $(FBNEO_COMMON_DEFINES) \
 	-O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -fomit-frame-pointer \
@@ -183,7 +213,7 @@ $(BUILD)/fbn/%.o: $(MAIN_FBNEO_DIR)/%.cpp
 	@mkdir -p $(dir $@)
 	@$(CPP) $(FBNEO_BASE_CPPFLAGS) $(FBNEO_CXX_FLAGS) -c -o $@ $<
 
-# Archive via response file because FBNeo has ~1100 object files.
+# Archive via response file because full FBNeo has ~1300+ object files.
 $(FBNEO_LIB): $(FBNEO_C_OBJS) $(FBNEO_CXX_OBJS)
 	@echo "  AR    $@ ($(words $^) objects)"
 	$(file >$@.in,$^)

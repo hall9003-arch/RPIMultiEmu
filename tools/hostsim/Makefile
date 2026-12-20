@@ -1,7 +1,8 @@
 #
 # PC unit tests for RPIMultiEmu:
-#   - bm7800_test:    BM7800 ProSystem A78/Bankset/XM core + input + OSD + Boot Menu
-#   - bm2600pad_test: BM2600Pad Stella core + UART3 4-paddle bridge + GPIO auto-detect + OSD
+#   - bm7800_test:       BM7800 ProSystem A78/Bankset/XM core + input + OSD + Boot Menu
+#   - bm2600pad_test:    BM2600Pad Stella core + UART3 4-paddle bridge + GPIO auto-detect + OSD
+#   - fbneofullpad_test: FBNeoFullPad GPIO/4-paddle input + auto-detect + OSD + per-game configs
 #
 
 ROOT := ../..
@@ -71,7 +72,18 @@ BM26_APP_OBJS   := \
 	$(OBJDIR)/input.o \
 	$(OBJDIR)/osd.o
 
-all: bm7800_test bm2600pad_test
+FBNPAD_CXXFLAGS := -std=gnu++14 -Wall -Wextra -Wno-unused-parameter -O2 \
+                   -DRPIMULTIEMU_VERSION=\"0.1.0\" -DRPIMULTIEMU_GIT=\"test\" \
+                   -DFBNEOFULLPAD_VERSION=\"0.1.0\" -DFBNEOFULLPAD_GIT=\"test\" \
+                   -I. -I$(ROOT)/src -I$(ROOT)/src/fbneofullpad
+
+FBNPAD_OBJS := \
+	$(OBJDIR)/fbneofullpad/fbneofullpad_test.o \
+	$(OBJDIR)/fbneofullpad/input.o \
+	$(OBJDIR)/fbneofullpad/osd.o \
+	$(OBJDIR)/fbneofullpad/gamecfg.o
+
+all: bm7800_test bm2600pad_test fbneofullpad_test
 
 bm7800_test: $(TEST_SRCS) $(CORE_SRCS)
 	$(CC) $(CFLAGS) -o $@ $(TEST_SRCS) $(CORE_SRCS) -lm
@@ -99,11 +111,31 @@ $(OBJDIR)/osd.o: $(ROOT)/src/a2600/osd.cpp
 bm2600pad_test: $(BM26_APP_OBJS) $(STELLA_C_OBJS) $(STELLA_CXX_OBJS)
 	$(CXX) -o $@ $(BM26_APP_OBJS) $(STELLA_C_OBJS) $(STELLA_CXX_OBJS) -lm
 
-test: bm7800_test bm2600pad_test
+$(OBJDIR)/fbneofullpad/fbneofullpad_test.o: fbneofullpad_test.cpp libretro.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(FBNPAD_CXXFLAGS) -c -o $@ $<
+
+$(OBJDIR)/fbneofullpad/input.o: $(ROOT)/src/fbneofullpad/input.cpp libretro.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(FBNPAD_CXXFLAGS) -c -o $@ $<
+
+$(OBJDIR)/fbneofullpad/osd.o: $(ROOT)/src/fbneofullpad/osd.cpp libretro.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(FBNPAD_CXXFLAGS) -c -o $@ $<
+
+$(OBJDIR)/fbneofullpad/gamecfg.o: $(ROOT)/src/fbneofullpad/gamecfg.cpp $(ROOT)/src/fbneofullpad/gamecfg.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(FBNPAD_CXXFLAGS) -c -o $@ $<
+
+fbneofullpad_test: $(FBNPAD_OBJS)
+	$(CXX) -o $@ $(FBNPAD_OBJS) -lm
+
+test: bm7800_test bm2600pad_test fbneofullpad_test
 	./bm7800_test
 	./bm2600pad_test
+	./fbneofullpad_test
 
 clean:
-	rm -rf $(OBJDIR) bm7800_test bm2600pad_test
+	rm -rf $(OBJDIR) bm7800_test bm2600pad_test fbneofullpad_test
 
 .PHONY: all test clean

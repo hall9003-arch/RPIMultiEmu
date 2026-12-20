@@ -115,6 +115,7 @@ public:
   }
   int GpioJoystick(int port);
   int GpioPaddle(int port, int paddle);
+  int GpioPaddlesOnline(void);
   double Time(void);
   void Reboot(void);
   void PowerOff(void);

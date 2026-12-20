@@ -89,21 +89,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Upload Pi 5 BMFBNeo kernel
+      - name: Upload Pi 5 FBNeoFullPad kernel
         if: matrix.board == 'pi5'
         uses: actions/upload-artifact@v4
         with:
-          name: fbneo-pi5
-          path: build/fbneo-kernels/
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload Pi 5 BMFBNeoFull kernel
-        if: matrix.board == 'pi5'
-        uses: actions/upload-artifact@v4
-        with:
-          name: fbneofull-pi5
-          path: build/fbneofull-kernels/
+          name: fbneofullpad-pi5
+          path: build/fbneofullpad-kernels/
           if-no-files-found: error
           retention-days: 1
 
@@ -174,17 +165,11 @@ jobs:
           name: a2600-pi5
           path: build/a2600-kernels
 
-      - name: Download Pi 5 BMFBNeo kernel
+      - name: Download Pi 5 FBNeoFullPad kernel
         uses: actions/download-artifact@v4
         with:
-          name: fbneo-pi5
-          path: build/fbneo-kernels
-
-      - name: Download Pi 5 BMFBNeoFull kernel
-        uses: actions/download-artifact@v4
-        with:
-          name: fbneofull-pi5
-          path: build/fbneofull-kernels
+          name: fbneofullpad-pi5
+          path: build/fbneofullpad-kernels
 
       - name: Verify standalone BM7800 SD card package (Pi 4 & Pi 5)
         run: |
@@ -198,10 +183,10 @@ jobs:
           path: build/sdcard/
           if-no-files-found: error
 
-      - name: Assemble RPIMultiEmu 7-system Pi 5 multi-boot SD card (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + BMFBNeo + BMFBNeoFull)
+      - name: Assemble RPIMultiEmu 6-system Pi 5 multi-boot SD card (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + FBNeoFullPad)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --bm800pad-dir build/bm800pad --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneo-dir build/fbneo-kernels --fbneofull-dir build/fbneofull-kernels --out build/sdcard-multiboot
+        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --bm800pad-dir build/bm800pad --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneofullpad-dir build/fbneofullpad-kernels --out build/sdcard-multiboot
 
       - name: Upload RPIMultiEmu Pi 5 multi-boot SD card image
         uses: actions/upload-artifact@v4

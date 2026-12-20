@@ -1,5 +1,5 @@
 /*
- * compat.c - minimal bare-metal POSIX fallbacks for BMFBNeoFull / libretro-common
+ * compat.c - minimal bare-metal POSIX fallbacks for FBNeoFullPad / libretro-common
  * on Circle-newlib (weak symbols so native newlib implementations win if
  * present).
  *
@@ -56,7 +56,7 @@ unsigned cpu_features_get_core_amount(void)
 void cpu_features_get_model_name(char *name, int len)
 {
 	if (name && len > 0)
-		snprintf(name, (size_t)len, "Raspberry Pi ARMv8");
+		snprintf(name, (size_t)len, "Raspberry Pi 5 ARMv8");
 }
 
 __attribute__((weak))

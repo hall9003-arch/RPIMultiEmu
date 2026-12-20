@@ -31,7 +31,7 @@ RASPI=${BOARD#pi}
 
 case "$RASPI" in
     4) KERNEL=kernel8-rpi4.img ;;
-    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEO=bmfbneo-rpi5; FBNEOFULL=bmfbneofull-rpi5 ;;
+    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEOFULLPAD=fbneofullpad-rpi5 ;;
 esac
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
@@ -141,35 +141,21 @@ then
     make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
 
     echo "=============================================================="
-    echo "BUILD BMFBNEO (${FBNEO}.img)"
+    echo "BUILD FBNEOFULLPAD (${FBNEOFULLPAD}.img)"
     echo "=============================================================="
     "$SRC_DIR/get_fbneo.sh"
-    rm -f src/fbneo/*.o src/fbneo/*.d build/fbneo/kernel.o build/fbneo/logging.o "${FBNEO}.img" "${FBNEO}.elf" "${FBNEO}.lst" "${FBNEO}.map"
-    make -f Makefile.fbneo TARGET="$FBNEO" -j"$(nproc)"
-    FBNEO_END_HEX=$(aarch64-none-elf-nm -n "${FBNEO}.elf" | awk '$3 == "_end" { print $1; exit }')
-    FBNEO_IMG_BYTES=$(wc -c < "${FBNEO}.img")
-    echo "  ${FBNEO}.img: ${FBNEO_IMG_BYTES} bytes, _end=0x${FBNEO_END_HEX} (limit 0x10080000)"
-    if [ -n "$FBNEO_END_HEX" ] && [ $((0x$FBNEO_END_HEX)) -gt $((0x10080000)) ]
+    rm -f src/fbneofullpad/*.o src/fbneofullpad/*.d build/fbneofullpad/kernel.o build/fbneofullpad/logging.o "${FBNEOFULLPAD}.img" "${FBNEOFULLPAD}.elf" "${FBNEOFULLPAD}.lst" "${FBNEOFULLPAD}.map"
+    make -f Makefile.fbneofullpad TARGET="$FBNEOFULLPAD" -j"$(nproc)"
+    FBNEOFULLPAD_END_HEX=$(aarch64-none-elf-nm -n "${FBNEOFULLPAD}.elf" | awk '$3 == "_end" { print $1; exit }')
+    FBNEOFULLPAD_IMG_BYTES=$(wc -c < "${FBNEOFULLPAD}.img")
+    echo "  ${FBNEOFULLPAD}.img: ${FBNEOFULLPAD_IMG_BYTES} bytes, _end=0x${FBNEOFULLPAD_END_HEX} (limit 0x10080000)"
+    if [ -n "$FBNEOFULLPAD_END_HEX" ] && [ $((0x$FBNEOFULLPAD_END_HEX)) -gt $((0x10080000)) ]
     then
-        echo "ERROR: ${FBNEO}.elf _end (0x${FBNEO_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
-        exit 1
-    fi
-    echo "=============================================================="
-    echo "BUILD BMFBNEOFULL (${FBNEOFULL}.img)"
-    echo "=============================================================="
-    "$SRC_DIR/get_fbneo.sh"
-    rm -f src/fbneofull/*.o src/fbneofull/*.d build/fbneofull/kernel.o build/fbneofull/logging.o "${FBNEOFULL}.img" "${FBNEOFULL}.elf" "${FBNEOFULL}.lst" "${FBNEOFULL}.map"
-    make -f Makefile.fbneofull TARGET="$FBNEOFULL" -j"$(nproc)"
-    FBNEOFULL_END_HEX=$(aarch64-none-elf-nm -n "${FBNEOFULL}.elf" | awk '$3 == "_end" { print $1; exit }')
-    FBNEOFULL_IMG_BYTES=$(wc -c < "${FBNEOFULL}.img")
-    echo "  ${FBNEOFULL}.img: ${FBNEOFULL_IMG_BYTES} bytes, _end=0x${FBNEOFULL_END_HEX} (limit 0x10080000)"
-    if [ -n "$FBNEOFULL_END_HEX" ] && [ $((0x$FBNEOFULL_END_HEX)) -gt $((0x10080000)) ]
-    then
-        echo "ERROR: ${FBNEOFULL}.elf _end (0x${FBNEOFULL_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
+        echo "ERROR: ${FBNEOFULLPAD}.elf _end (0x${FBNEOFULLPAD_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
         exit 1
     fi
     echo
-    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, ${FBNEO}.img, and ${FBNEOFULL}.img for $BOARD"
+    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEOFULLPAD}.img for $BOARD"
 else
     echo
     echo "Built $KERNEL and armstub8-rpi4.bin for $BOARD (standalone BM7800)"

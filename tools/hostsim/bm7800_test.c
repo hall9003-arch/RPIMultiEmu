@@ -270,18 +270,18 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
 	assert(strstr(cfg, "last=bm2600pad") != NULL);
 
-	bm_bootmenu_parse_cfg("last=bmfbneo\ntimeout=5\n", &s);
-	assert(s.last_target == BM_TARGET_BMFBNEO);
+	bm_bootmenu_parse_cfg("last=fbneofullpad\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_FBNEOFULLPAD);
 	assert(s.timeout_seconds == 5);
+	assert(strcmp(bm_bootmenu_target_name(BM_TARGET_FBNEOFULLPAD), "FBNeoFullPad") == 0);
 	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
-	assert(strstr(cfg, "last=bmfbneo") != NULL);
+	assert(strstr(cfg, "last=fbneofullpad") != NULL);
 
+	/* Legacy FBNeo bootmenu.cfg keys migrate cleanly to BM_TARGET_FBNEOFULLPAD */
+	bm_bootmenu_parse_cfg("last=bmfbneo\ntimeout=5\n", &s);
+	assert(s.last_target == BM_TARGET_FBNEOFULLPAD);
 	bm_bootmenu_parse_cfg("last=bmfbneofull\ntimeout=5\n", &s);
-	assert(s.last_target == BM_TARGET_BMFBNEOFULL);
-	assert(s.timeout_seconds == 5);
-	assert(strcmp(bm_bootmenu_target_name(BM_TARGET_BMFBNEOFULL), "BMFBNeoFull") == 0);
-	assert(bm_bootmenu_format_cfg(&s, cfg, sizeof(cfg)) > 0);
-	assert(strstr(cfg, "last=bmfbneofull") != NULL);
+	assert(s.last_target == BM_TARGET_FBNEOFULLPAD);
 
 	/* Multi-boot SD card targets Raspberry Pi 5 only */
 	assert(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4) == NULL);
@@ -291,8 +291,7 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 5), "bmc64-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
 	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600PAD, 5), "bm2600pad-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEO, 5), "bmfbneo-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMFBNEOFULL, 5), "bmfbneofull-rpi5.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_FBNEOFULLPAD, 5), "fbneofullpad-rpi5.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "[pi4]") == NULL);
@@ -324,15 +323,10 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "kernel=bm2600pad-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm2600pad.txt") != NULL);
 
-	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMFBNEO, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmfbneo-rpi5.img") != NULL);
+	assert(bm_bootmenu_format_tryboot(BM_TARGET_FBNEOFULLPAD, tb, sizeof(tb)) > 0);
+	assert(strstr(tb, "kernel=fbneofullpad-rpi5.img") != NULL);
 	assert(strstr(tb, "device_tree_address=0x12000000") != NULL);
-	assert(strstr(tb, "cmdline=cmdline-bmfbneo.txt") != NULL);
-
-	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMFBNEOFULL, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmfbneofull-rpi5.img") != NULL);
-	assert(strstr(tb, "device_tree_address=0x12000000") != NULL);
-	assert(strstr(tb, "cmdline=cmdline-bmfbneofull.txt") != NULL);
+	assert(strstr(tb, "cmdline=cmdline-fbneofullpad.txt") != NULL);
 
 	/* C64 ROM filename + size matching (canonical & VICE 3.x names) */
 	assert(bm_c64_match_rom_slot("kernal", 8192) == BM_C64_ROM_KERNAL);

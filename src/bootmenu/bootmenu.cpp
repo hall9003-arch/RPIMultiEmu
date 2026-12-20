@@ -3,9 +3,9 @@
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
 // Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad),
-// FinalBurn Neo Arcade (BMFBNeo), and FinalBurn Neo Full (BMFBNeoFull) on a single
-// FAT32 SD card using Raspberry Pi 5 native hardware tryboot (mailbox tag
-// 0x00038064 + SD:/tryboot.txt + CBcmWatchdog::Restart(0)).
+// and FinalBurn Neo Full + Paddles (FBNeoFullPad) on a single FAT32 SD card
+// using Raspberry Pi 5 native hardware tryboot (mailbox tag 0x00038064 +
+// SD:/tryboot.txt + CBcmWatchdog::Restart(0)).
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -521,9 +521,8 @@ bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, si
   case BM_TARGET_BM800PAD: msg = "Booting Atari 800XL / XE / 5200 (BM800Pad)..."; break;
   case BM_TARGET_BMC64:    msg = "Booting Commodore 64 (BMC64)..."; break;
   case BM_TARGET_BMCOLECO: msg = "Booting ColecoVision (BMColeco)..."; break;
-  case BM_TARGET_BM2600PAD: msg = "Booting Atari 2600 VCS (BM2600Pad / Stella)..."; break;
-  case BM_TARGET_BMFBNEO:     msg = "Booting FinalBurn Neo Arcade (BMFBNeo)..."; break;
-  case BM_TARGET_BMFBNEOFULL: msg = "Booting FinalBurn Neo Full (BMFBNeoFull)..."; break;
+  case BM_TARGET_BM2600PAD:    msg = "Booting Atari 2600 VCS (BM2600Pad / Stella)..."; break;
+  case BM_TARGET_FBNEOFULLPAD: msg = "Booting FinalBurn Neo Full + Paddles (FBNeoFullPad)..."; break;
   default: break;
   }
   Render(-1.0, msg, false);
@@ -676,8 +675,7 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "3. COMMODORE 64          (BMC64)",
       "4. COLECOVISION          (BMColeco)",
       "5. ATARI 2600 VCS        (BM2600Pad)",
-      "6. FINALBURN NEO ARCADE  (BMFBNeo)",
-      "7. FINALBURN NEO FULL    (BMFBNeoFull)",
+      "6. FINALBURN NEO FULL    (FBNeoFullPad)",
   };
   static const char *const kDetails[BM_TARGET_COUNT] = {
       "ProSystem + BupChip | SD:/atari7800/{roms,bios}",
@@ -685,13 +683,12 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       "VICE Bare-Metal | SD:/C64/{bios,disks,carts,tapes,prg}",
       "Gearcoleco Z80/TMS9918A | SD:/coleco/{roms,bios}",
       "Stella + GPIO/4-Paddles | SD:/atari2600/{roms,states}",
-      "FBNeo Arcade (CPS/NeoGeo/80s-90s) | SD:/fbneo/{roms,bios}",
-      "FBNeo Full Romset (Arcade+Consoles) | SD:/fbneofull/",
+      "FBNeo Full + GPIO/4-Paddles | SD:/fbneofullpad/",
   };
 
   for (int i = 0; i < BM_TARGET_COUNT; i++) {
     bool sel = (m_nSelected == i);
-    int cy = 44 + i * 31;
+    int cy = 46 + i * 35;
     const char *detail = kDetails[i];
     const char *badge = m_bTargetReady[i] ? "[READY]" : "[MISSING]";
     uint32_t badge_col = m_bTargetReady[i] ? kColReady : kColError;
@@ -700,14 +697,14 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       badge = "[NO ROMS]";
       badge_col = kColError;
     }
-    FillRect(38, cy, 564, 28, sel ? kColCardSel : kColCard);
-    DrawBorder(38, cy, 564, 28, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, cy + 4, kTitles[i], sel ? kColGold : kColText, 1);
-    DrawText(52, cy + 15, detail, kColMuted, 1);
-    DrawText(522, cy + 4, badge, badge_col, 1);
+    FillRect(38, cy, 564, 31, sel ? kColCardSel : kColCard);
+    DrawBorder(38, cy, 564, 31, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, cy + 5, kTitles[i], sel ? kColGold : kColText, 1);
+    DrawText(52, cy + 17, detail, kColMuted, 1);
+    DrawText(522, cy + 5, badge, badge_col, 1);
   }
 
-  // Row 7: Auto-Boot timer setting
+  // Row 6: Auto-Boot timer setting
   {
     bool sel = (m_nSelected == BM_TARGET_COUNT);
     char tbuf[64];
@@ -715,33 +712,33 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < %d sec >", m_Settings.timeout_seconds);
     else
       snprintf(tbuf, sizeof tbuf, "Auto-Boot Last System:  < Off >");
-    FillRect(38, 264, 564, 21, sel ? kColCardSel : kColCard);
-    DrawBorder(38, 264, 564, 21, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, 271, tbuf, sel ? kColGold : kColText, 1);
+    FillRect(38, 262, 564, 21, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 262, 564, 21, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 269, tbuf, sel ? kColGold : kColText, 1);
   }
 
-  // Row 8: Shut Down Pi
+  // Row 7: Shut Down Pi
   {
     bool sel = (m_nSelected == BM_TARGET_COUNT + 1);
-    FillRect(38, 289, 564, 21, sel ? kColCardSel : kColCard);
-    DrawBorder(38, 289, 564, 21, 2, sel ? kColBorderSel : kColBorder);
-    DrawText(52, 296, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
+    FillRect(38, 288, 564, 21, sel ? kColCardSel : kColCard);
+    DrawBorder(38, 288, 564, 21, 2, sel ? kColBorderSel : kColBorder);
+    DrawText(52, 295, "Shut Down Raspberry Pi", sel ? kColGold : kColText, 1);
   }
 
   // Status or auto-boot countdown bar
   if (status_msg && *status_msg) {
-    DrawTextCentered(319, status_msg, status_error ? kColError : kColReady, 1);
+    DrawTextCentered(318, status_msg, status_error ? kColError : kColReady, 1);
   } else if (countdown_left > 0.0) {
     char cbuf[80];
     int secs = (int)(countdown_left + 0.99);
     const char *tname = bm_bootmenu_target_name((enum bm_boot_target)m_Settings.last_target);
     snprintf(cbuf, sizeof cbuf, "Auto-booting %s in %d s... (press any key to cancel)", tname, secs);
-    DrawTextCentered(319, cbuf, kColGold, 1);
+    DrawTextCentered(318, cbuf, kColGold, 1);
   } else {
-    DrawTextCentered(319, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
+    DrawTextCentered(318, "Tip: Selecting 'Reboot' in any emulator returns here.", kColMuted, 1);
   }
 
-  DrawTextCentered(333, "Up/Down: Select   Enter/A/Fire: Boot   1-7: Quick Launch", kColMuted, 1);
+  DrawTextCentered(333, "Up/Down: Select   Enter/A/Fire: Boot   1-6: Quick Launch", kColMuted, 1);
 }
 
 //
@@ -929,9 +926,7 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
     case K_1 + 4:
     case K_KP_5:       return NavBoot2600;
     case K_1 + 5:
-    case K_KP_6:       return NavBootFBNeo;
-    case K_1 + 6:
-    case K_KP_7:       return NavBootFBNeoFull;
+    case K_KP_6:       return NavBootFBNeoFullPad;
     case K_POWER:      return NavPowerOff;
     default:           return NavNone;
     }
@@ -1077,14 +1072,9 @@ TBootMenuShutdown CBootMenuKernel::Run(void) {
         if (!LaunchTarget(BM_TARGET_BM2600PAD, status_msg, sizeof status_msg))
           status_err = true;
         break;
-      case NavBootFBNeo:
-        m_nSelected = BM_TARGET_BMFBNEO;
-        if (!LaunchTarget(BM_TARGET_BMFBNEO, status_msg, sizeof status_msg))
-          status_err = true;
-        break;
-      case NavBootFBNeoFull:
-        m_nSelected = BM_TARGET_BMFBNEOFULL;
-        if (!LaunchTarget(BM_TARGET_BMFBNEOFULL, status_msg, sizeof status_msg))
+      case NavBootFBNeoFullPad:
+        m_nSelected = BM_TARGET_FBNEOFULLPAD;
+        if (!LaunchTarget(BM_TARGET_FBNEOFULLPAD, status_msg, sizeof status_msg))
           status_err = true;
         break;
       case NavPowerOff:

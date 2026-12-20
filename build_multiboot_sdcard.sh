@@ -1,21 +1,20 @@
 #!/bin/bash
 #
-# build_multiboot_sdcard.sh - stages a combined 7-system RPIMultiEmu
+# build_multiboot_sdcard.sh - stages a combined 6-system RPIMultiEmu
 # bare-metal multi-boot FAT32 SD card image for Raspberry Pi 5 in
 # build/sdcard-multiboot/:
-#   1. Atari 7800 ProSystem   (BM7800)     -> /atari7800/{bios,roms,states}
-#   2. Atari 800XL / XE/5200  (BM800Pad)   -> /atari800/{ROM,disks,programs,carts,tapes,states}
-#   3. Commodore 64           (BMC64)      -> /C64/{bios,disks,carts,tapes,prg,snapshots}
-#   4. ColecoVision           (BMColeco)   -> /coleco/{bios,roms,states}
-#   5. Atari 2600 VCS         (BM2600Pad)  -> /atari2600/{roms,states}
-#   6. FinalBurn Neo Arcade   (BMFBNeo)     -> /fbneo/{bios,roms,states,saves}
-#   7. FinalBurn Neo Full     (BMFBNeoFull) -> /fbneofull/{bios,roms,states,saves}
+#   1. Atari 7800 ProSystem   (BM7800)       -> /atari7800/{bios,roms,states}
+#   2. Atari 800XL / XE/5200  (BM800Pad)     -> /atari800/{ROM,disks,programs,carts,tapes,states}
+#   3. Commodore 64           (BMC64)        -> /C64/{bios,disks,carts,tapes,prg,snapshots}
+#   4. ColecoVision           (BMColeco)     -> /coleco/{bios,roms,states}
+#   5. Atari 2600 VCS         (BM2600Pad)    -> /atari2600/{roms,states}
+#   6. FinalBurn Neo Full+Pad (FBNeoFullPad) -> /fbneofullpad/{bios,roms,states,saves,configs}
 #
 # Usage:
 #   ./build_multiboot_sdcard.sh [--from-staged DIR] [--bootmenu-dir DIR] \
 #                               [--bm800pad-dir DIR] [--bm800pad-zip FILE] \
 #                               [--coleco-dir DIR] [--a2600-dir DIR] \
-#                               [--fbneo-dir DIR] [--fbneofull-dir DIR] \
+#                               [--fbneofullpad-dir DIR] \
 #                               [--bmc64-zip FILE] [--out DIR]
 #
 
@@ -28,8 +27,7 @@ BM800PAD_DIR=""
 BM800PAD_ZIP=""
 COLECO_DIR="$SRC_DIR/build/coleco-kernels"
 A2600_DIR="$SRC_DIR/build/a2600-kernels"
-FBNEO_DIR="$SRC_DIR/build/fbneo-kernels"
-FBNEOFULL_DIR="$SRC_DIR/build/fbneofull-kernels"
+FBNEOFULLPAD_DIR="$SRC_DIR/build/fbneofullpad-kernels"
 BMC64_ZIP=""
 OUT_DIR="$SRC_DIR/build/sdcard-multiboot"
 
@@ -41,12 +39,11 @@ do
         --bm800pad-dir) BM800PAD_DIR="$2"; shift 2 ;;
         --bm800pad-zip) BM800PAD_ZIP="$2"; shift 2 ;;
         --coleco-dir)   COLECO_DIR="$2"; shift 2 ;;
-        --a2600-dir)    A2600_DIR="$2"; shift 2 ;;
-        --fbneo-dir)     FBNEO_DIR="$2"; shift 2 ;;
-        --fbneofull-dir) FBNEOFULL_DIR="$2"; shift 2 ;;
-        --bmc64-zip)     BMC64_ZIP="$2"; shift 2 ;;
-        --out)           OUT_DIR="$2"; shift 2 ;;
-        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--bm800pad-dir DIR] [--bm800pad-zip FILE] [--coleco-dir DIR] [--a2600-dir DIR] [--fbneo-dir DIR] [--fbneofull-dir DIR] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
+        --a2600-dir)        A2600_DIR="$2"; shift 2 ;;
+        --fbneofullpad-dir) FBNEOFULLPAD_DIR="$2"; shift 2 ;;
+        --bmc64-zip)        BMC64_ZIP="$2"; shift 2 ;;
+        --out)              OUT_DIR="$2"; shift 2 ;;
+        *) echo "Usage: $0 [--from-staged DIR] [--bootmenu-dir DIR] [--bm800pad-dir DIR] [--bm800pad-zip FILE] [--coleco-dir DIR] [--a2600-dir DIR] [--fbneofullpad-dir DIR] [--bmc64-zip FILE] [--out DIR]" >&2; exit 1 ;;
     esac
 done
 
@@ -174,15 +171,9 @@ then
     exit 1
 fi
 
-if [ ! -s "$FBNEO_DIR/bmfbneo-rpi5.img" ]
+if [ ! -s "$FBNEOFULLPAD_DIR/fbneofullpad-rpi5.img" ]
 then
-    echo "Missing bmfbneo-rpi5.img in $FBNEO_DIR" >&2
-    exit 1
-fi
-
-if [ ! -s "$FBNEOFULL_DIR/bmfbneofull-rpi5.img" ]
-then
-    echo "Missing bmfbneofull-rpi5.img in $FBNEOFULL_DIR" >&2
+    echo "Missing fbneofullpad-rpi5.img in $FBNEOFULLPAD_DIR" >&2
     exit 1
 fi
 
@@ -273,24 +264,19 @@ mkdir -p "$OUT_DIR/atari2600/roms" "$OUT_DIR/atari2600/states"
 printf '%s\r\n' "Place Atari 2600 cartridge images here: .a26 .bin .rom .zip (no BIOS required)." > "$OUT_DIR/atari2600/roms/README.txt"
 printf '%s\r\n' "BM2600Pad saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/atari2600/states/README.txt"
 
-# 7. System 6: FinalBurn Neo Arcade (BMFBNeo) -> /fbneo/{bios,roms,states,saves}
-cp "$FBNEO_DIR/bmfbneo-rpi5.img" "$OUT_DIR/bmfbneo-rpi5.img"
-mkdir -p "$OUT_DIR/fbneo/bios" "$OUT_DIR/fbneo/roms" "$OUT_DIR/fbneo/states" "$OUT_DIR/fbneo/saves/fbneo"
-cp "$SRC_DIR/docs/FBNEO_BIOS_README.txt" "$OUT_DIR/fbneo/bios/README.txt"
-printf '%s\r\n' "Place FinalBurn Neo arcade ROM sets here: .zip .7z (BIOS zips go in /fbneo/bios/)." > "$OUT_DIR/fbneo/roms/README.txt"
-printf '%s\r\n' "BMFBNeo saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/fbneo/states/README.txt"
-printf '%s\r\n' "BMFBNeo arcade NVRAM, EEPROM, and high-score saves are stored here automatically." > "$OUT_DIR/fbneo/saves/README.txt"
+# 7. System 6: FinalBurn Neo Full + GPIO/4-Paddles (FBNeoFullPad) -> /fbneofullpad/{bios,roms,states,saves,configs}
+cp "$FBNEOFULLPAD_DIR/fbneofullpad-rpi5.img" "$OUT_DIR/fbneofullpad-rpi5.img"
+mkdir -p "$OUT_DIR/fbneofullpad/bios/fbneo" "$OUT_DIR/fbneofullpad/roms" \
+         "$OUT_DIR/fbneofullpad/states" "$OUT_DIR/fbneofullpad/saves/fbneo" \
+         "$OUT_DIR/fbneofullpad/configs"
+cp "$SRC_DIR/docs/FBNEOFULLPAD_BIOS_README.txt" "$OUT_DIR/fbneofullpad/bios/README.txt"
+cp "$SRC_DIR/sdcard/multiboot/fbneofullpad-configs/warlords.cfg" "$OUT_DIR/fbneofullpad/configs/warlords.cfg"
+cp "$SRC_DIR/sdcard/multiboot/fbneofullpad-configs/README.txt"   "$OUT_DIR/fbneofullpad/configs/README.txt"
+printf '%s\r\n' "Place FinalBurn Neo full romset files here: .zip .7z .chd .cue .ccd .m3u (see /fbneofullpad/bios/README.txt for console subfolders & BIOS)." > "$OUT_DIR/fbneofullpad/roms/README.txt"
+printf '%s\r\n' "FBNeoFullPad saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/fbneofullpad/states/README.txt"
+printf '%s\r\n' "FBNeoFullPad NVRAM, EEPROM, SRAM, and high-score saves are stored here automatically." > "$OUT_DIR/fbneofullpad/saves/README.txt"
 
-# 8. System 7: FinalBurn Neo Full Romset (BMFBNeoFull) -> /fbneofull/{bios,roms,states,saves}
-cp "$FBNEOFULL_DIR/bmfbneofull-rpi5.img" "$OUT_DIR/bmfbneofull-rpi5.img"
-mkdir -p "$OUT_DIR/fbneofull/bios/fbneo" "$OUT_DIR/fbneofull/roms" \
-         "$OUT_DIR/fbneofull/states" "$OUT_DIR/fbneofull/saves/fbneo"
-cp "$SRC_DIR/docs/FBNEOFULL_BIOS_README.txt" "$OUT_DIR/fbneofull/bios/README.txt"
-printf '%s\r\n' "Place FinalBurn Neo full romset files here: .zip .7z .chd .cue .ccd .m3u (see /fbneofull/bios/README.txt for console subfolders & BIOS)." > "$OUT_DIR/fbneofull/roms/README.txt"
-printf '%s\r\n' "BMFBNeoFull saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/fbneofull/states/README.txt"
-printf '%s\r\n' "BMFBNeoFull NVRAM, EEPROM, SRAM, and high-score saves are stored here automatically." > "$OUT_DIR/fbneofull/saves/README.txt"
-
-# 9. Merge licenses from all 7 projects (preserve upstream license READMEs).
+# 8. Merge licenses from all 6 projects (preserve upstream license READMEs).
 if [ -d "$BM800PAD_ROOT/licenses" ]
 then
     cp -r "$BM800PAD_ROOT"/licenses/* "$OUT_DIR/licenses/"
@@ -304,20 +290,19 @@ fi
 cp -r "$STAGED_BM7800"/licenses/* "$OUT_DIR/licenses/"
 cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 
-# 10. Install 7-system Boot Menu kernel and multiboot configs (Pi 5).
+# 9. Install 6-system Boot Menu kernel and multiboot configs (Pi 5).
 cp "$BOOTMENU_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
-cp "$SRC_DIR/sdcard/multiboot/config.txt"             "$OUT_DIR/config.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline.txt"            "$OUT_DIR/cmdline.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"     "$OUT_DIR/cmdline-bm7800.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm800pad.txt"   "$OUT_DIR/cmdline-bm800pad.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"      "$OUT_DIR/cmdline-bmc64.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt"   "$OUT_DIR/cmdline-bmcoleco.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600pad.txt"  "$OUT_DIR/cmdline-bm2600pad.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmfbneo.txt"     "$OUT_DIR/cmdline-bmfbneo.txt"
-cp "$SRC_DIR/sdcard/multiboot/cmdline-bmfbneofull.txt" "$OUT_DIR/cmdline-bmfbneofull.txt"
-cp "$SRC_DIR/docs/MULTIBOOT_README.txt"                "$OUT_DIR/README.txt"
+cp "$SRC_DIR/sdcard/multiboot/config.txt"                "$OUT_DIR/config.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline.txt"               "$OUT_DIR/cmdline.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm7800.txt"        "$OUT_DIR/cmdline-bm7800.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm800pad.txt"      "$OUT_DIR/cmdline-bm800pad.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmc64.txt"         "$OUT_DIR/cmdline-bmc64.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bmcoleco.txt"      "$OUT_DIR/cmdline-bmcoleco.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-bm2600pad.txt"     "$OUT_DIR/cmdline-bm2600pad.txt"
+cp "$SRC_DIR/sdcard/multiboot/cmdline-fbneofullpad.txt"  "$OUT_DIR/cmdline-fbneofullpad.txt"
+cp "$SRC_DIR/docs/MULTIBOOT_README.txt"                  "$OUT_DIR/README.txt"
 
-# 11. Verify every required Pi 5 multiboot file is present and non-empty.
+# 10. Verify every required Pi 5 multiboot file is present and non-empty.
 REQUIRED=(
     "bootmenu-rpi5.img"
     "bm7800-rpi5.img"
@@ -325,8 +310,7 @@ REQUIRED=(
     "bmc64-rpi5.img"
     "bmcoleco-rpi5.img"
     "bm2600pad-rpi5.img"
-    "bmfbneo-rpi5.img"
-    "bmfbneofull-rpi5.img"
+    "fbneofullpad-rpi5.img"
     "bcm2712-rpi-5-b.dtb"
     "bcm2712d0-rpi-5-b.dtb"
     "bcm2712-rpi-500.dtb"
@@ -339,8 +323,7 @@ REQUIRED=(
     "cmdline-bmc64.txt"
     "cmdline-bmcoleco.txt"
     "cmdline-bm2600pad.txt"
-    "cmdline-bmfbneo.txt"
-    "cmdline-bmfbneofull.txt"
+    "cmdline-fbneofullpad.txt"
     "settings.txt"
     "README.txt"
     "tmp"
@@ -362,14 +345,12 @@ REQUIRED=(
     "coleco/states/README.txt"
     "atari2600/roms/README.txt"
     "atari2600/states/README.txt"
-    "fbneo/roms/README.txt"
-    "fbneo/bios/README.txt"
-    "fbneo/states/README.txt"
-    "fbneo/saves/README.txt"
-    "fbneofull/roms/README.txt"
-    "fbneofull/bios/README.txt"
-    "fbneofull/states/README.txt"
-    "fbneofull/saves/README.txt"
+    "fbneofullpad/roms/README.txt"
+    "fbneofullpad/bios/README.txt"
+    "fbneofullpad/states/README.txt"
+    "fbneofullpad/saves/README.txt"
+    "fbneofullpad/configs/warlords.cfg"
+    "fbneofullpad/configs/README.txt"
     "LICENSE.txt"
     "licenses/README.txt"
     "licenses/Apache-2.0.txt"
@@ -407,4 +388,4 @@ then
     exit 1
 fi
 
-echo "Staged RPIMultiEmu 7-system bare-metal multi-boot SD card (Pi 5) in $OUT_DIR"
+echo "Staged RPIMultiEmu 6-system bare-metal multi-boot SD card (Pi 5) in $OUT_DIR"
