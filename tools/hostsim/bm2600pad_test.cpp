@@ -53,7 +53,13 @@ struct bm2600_config bm26_cfg = {
 
 static int mock_gpio_joy[2] = {0, 0};
 static int mock_gpio_pot[2][2] = {{-1, -1}, {-1, -1}};
+static int mock_paddles_online = 0;
 static int mock_pad_state[HOST_PADS] = {-1, -1, -1, -1};
+static uint32_t mock_pad_buttons[HOST_PADS] = {0, 0, 0, 0};
+static struct host_pad_input mock_pad_input[HOST_PADS];
+static struct host_pad_info mock_pad_info[HOST_PADS];
+static int mock_pad_info_valid[HOST_PADS] = {0, 0, 0, 0};
+static int mock_pad_input_valid[HOST_PADS] = {0, 0, 0, 0};
 static double mock_time = 1.0;
 static int mock_cart_loaded = 1;
 
@@ -105,13 +111,26 @@ int host_key_event(int *usage, int *pressed) { (void)usage; (void)pressed; retur
 int host_key_down(int usage) { (void)usage; return 0; }
 unsigned host_key_modifiers(void) { return 0; }
 int host_pad_state(int pad) { return (pad >= 0 && pad < HOST_PADS) ? mock_pad_state[pad] : -1; }
-int host_pad_info(int pad, struct host_pad_info *info) { (void)pad; (void)info; return 0; }
-uint32_t host_pad_buttons(int pad) { (void)pad; return 0; }
-int host_pad_input(int pad, struct host_pad_input *in) { (void)pad; (void)in; return 0; }
+int host_pad_info(int pad, struct host_pad_info *info) {
+	if (pad < 0 || pad >= HOST_PADS || mock_pad_state[pad] < 0 || !mock_pad_info_valid[pad])
+		return 0;
+	*info = mock_pad_info[pad];
+	return 1;
+}
+uint32_t host_pad_buttons(int pad) {
+	return (pad >= 0 && pad < HOST_PADS && mock_pad_state[pad] >= 0) ? mock_pad_buttons[pad] : 0;
+}
+int host_pad_input(int pad, struct host_pad_input *in) {
+	if (pad < 0 || pad >= HOST_PADS || mock_pad_state[pad] < 0 || !mock_pad_input_valid[pad])
+		return 0;
+	*in = mock_pad_input[pad];
+	return 1;
+}
 int host_gpio_joystick(int port) { return (port >= 0 && port < 2) ? mock_gpio_joy[port] : 0; }
 int host_gpio_paddle(int port, int paddle) {
 	return (port >= 0 && port < 2 && paddle >= 0 && paddle < 2) ? mock_gpio_pot[port][paddle] : -1;
 }
+int host_gpio_paddles_online(void) { return mock_paddles_online; }
 unsigned host_mouse(int *dx, int *dy) { *dx = 0; *dy = 0; return 0; }
 unsigned host_usb_stick(int n) { (void)n; return 0; }
 const char *host_usb_root(int n) { (void)n; return "USB:/"; }
@@ -246,6 +265,17 @@ static void test_gpio_auto_detect(void)
 	bm2600_gpio_auto_update();
 	assert(bm2600_gpio_port_paddles(0) == 0);
 
+	/* Pressing 7800 Fire 2 also overrides Port 1 back to Joystick. */
+	mock_gpio_pot[0][0] = 100;
+	bm2600_gpio_auto_update();
+	assert(bm2600_gpio_port_paddles(0) == 1);
+	mock_gpio_joy[0] = HOST_JOY_FIRE2;
+	bm2600_gpio_auto_update();
+	assert(bm2600_gpio_port_paddles(0) == 0);
+	mock_gpio_joy[0] = 0;
+	mock_gpio_pot[0][0] = -1;
+	bm2600_gpio_auto_update();
+
 	/* Manual overrides ignore hardware presence. */
 	bm26_cfg.joy_mode[1] = BM26_GPIO_PADDLES;
 	bm2600_gpio_auto_update();
@@ -362,9 +392,217 @@ static void test_stella_4paddles_and_joysticks(void)
 	assert((swcha & 0x02) == 0x00); /* P2 Down LOW */
 	assert((swcha & 0x08) == 0x00); /* P2 Right LOW */
 	assert(console.controller(Controller::Right).read(Controller::Six) == true); /* P2 Fire HIGH */
+
+	/* Regression: digital/USB gamepad Up & Down on a Paddles jack must NOT
+	 * move the other player's paddle (Paddle 1 / Paddle 3) via JoystickZero/OneUp/Down. */
+	props.set(Controller_SwapPaddles, "NO");
+	props.set(Controller_Left, "PADDLES");
+	props.set(Controller_Right, "PADDLES");
+	console.setProperties(props);
+	console.reloadControllers();
+	Paddles::setDigitalSensitivity(50);
+	mock_gpio_pot[0][0] = mock_gpio_pot[0][1] = -1;
+	mock_gpio_pot[1][0] = mock_gpio_pot[1][1] = -1;
+	mock_gpio_joy[0] = 0;
+	mock_gpio_joy[1] = 0;
+	bm2600_input_init();
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	int32_t base_p0 = console.controller(Controller::Left).read(Controller::Nine);
+	int32_t base_p1 = console.controller(Controller::Left).read(Controller::Five);
+	int32_t base_p2 = console.controller(Controller::Right).read(Controller::Nine);
+	int32_t base_p3 = console.controller(Controller::Right).read(Controller::Five);
+
+	/* Hold P1 Up + P2 Down for several frames: Paddle 1 and Paddle 3 must stay untouched. */
+	mock_gpio_joy[0] = HOST_JOY_UP;
+	mock_gpio_joy[1] = HOST_JOY_DOWN;
+	for (int f = 0; f < 5; f++) {
+		bm2600_input_poll_game(&osys, &console, 0, 0);
+		console.riot().update();
+	}
+	assert(console.controller(Controller::Left).read(Controller::Five) == base_p1);
+	assert(console.controller(Controller::Right).read(Controller::Five) == base_p3);
+
+	/* Pressing P1 Left still moves Paddle 0 normally without disturbing Paddle 1. */
+	mock_gpio_joy[0] = HOST_JOY_LEFT;
+	mock_gpio_joy[1] = 0;
+	for (int f = 0; f < 5; f++) {
+		bm2600_input_poll_game(&osys, &console, 0, 0);
+		console.riot().update();
+	}
+	assert(console.controller(Controller::Left).read(Controller::Nine) != base_p0);
+	assert(console.controller(Controller::Left).read(Controller::Five) == base_p1);
+	assert(console.controller(Controller::Right).read(Controller::Nine) == base_p2);
+	mock_gpio_joy[0] = 0;
 }
 
-/* ---- Test 5: OSD & Live Controller/Paddle Test rendering ----------------- */
+/* ---- Test 5: USB Gamepad profiles, pegged generic axes & dynamic slots ---- */
+
+static void reset_mock_pads(void)
+{
+	for (int i = 0; i < HOST_PADS; i++) {
+		mock_pad_state[i] = -1;
+		mock_pad_buttons[i] = 0;
+		memset(&mock_pad_input[i], 0, sizeof(mock_pad_input[i]));
+		memset(&mock_pad_info[i], 0, sizeof(mock_pad_info[i]));
+		mock_pad_info_valid[i] = 0;
+		mock_pad_input_valid[i] = 0;
+	}
+}
+
+static void test_usb_gamepads(void)
+{
+	uint8_t rom[4096];
+	build_minimal_4k_rom(rom);
+
+	OSystem osys;
+	Settings settings(&osys);
+	settings.setValue("romloadcount", false);
+	settings.setValue("palette", "standard");
+
+	string md5 = MD5(rom, sizeof(rom));
+	Properties props;
+	props.set(Cartridge_MD5, md5);
+	props.set(Cartridge_Type, "4K");
+	props.set(Controller_Left, "JOYSTICK");
+	props.set(Controller_Right, "JOYSTICK");
+
+	string cartType = "4K", cartId, cartPath = "test_usb.a26";
+	Cartridge *cart = Cartridge::create(rom, sizeof(rom), md5, cartType, cartId, osys, settings, cartPath);
+	assert(cart != NULL);
+
+	Console console(&osys, cart, props);
+	osys.myConsole = &console;
+	console.initializeVideo();
+	console.initializeAudio();
+
+	bm26_cfg.swap_ports = 0;
+	bm26_cfg.joy_mode[0] = BM26_GPIO_AUTO;
+	bm26_cfg.joy_mode[1] = BM26_GPIO_AUTO;
+	mock_gpio_joy[0] = mock_gpio_joy[1] = 0;
+	mock_gpio_pot[0][0] = mock_gpio_pot[0][1] = -1;
+	mock_gpio_pot[1][0] = mock_gpio_pot[1][1] = -1;
+	reset_mock_pads();
+	bm2600_input_init();
+
+	/* 1. Dummy HID receiver sitting idle on slot 0 + real gamepad on slot 1 + P2 on slot 2. */
+	mock_pad_state[0] = 0; /* idle dummy receiver */
+	mock_pad_state[1] = 0; /* real pad 1 */
+	mock_pad_state[2] = 0; /* real pad 2 */
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	assert(bm2600_usb_pad_for_player(0) == -1);
+
+	/* Press Right on slot 1 -> claims Player 1 (not blocked by dummy slot 0). */
+	mock_pad_state[1] = HOST_PAD_RIGHT;
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert(bm2600_usb_pad_for_player(0) == 1);
+	assert((console.riot().peek(0x0280) & 0x80) == 0x00); /* P1 Right LOW */
+
+	/* Press Left on slot 2 -> claims Player 2. */
+	mock_pad_state[1] = 0;
+	mock_pad_state[2] = HOST_PAD_LEFT;
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert(bm2600_usb_pad_for_player(1) == 2);
+	assert((console.riot().peek(0x0280) & 0x04) == 0x00); /* P2 Left LOW */
+
+	/* Hotkey Select+Start on slot 1 (not slot 0) opens OSD menu. */
+	mock_pad_state[2] = 0;
+	mock_pad_state[1] = HOST_PAD_SELECT | HOST_PAD_START;
+	assert(bm2600_input_poll_game(&osys, &console, 0, 0) == BM26_HK_MENU);
+	mock_pad_state[1] = 0;
+
+	/* Slot 1 can navigate OSD even though slot 0 is present and idle. */
+	mock_time += 1.0;
+	bm2600_input_flush();
+	mock_pad_state[1] = HOST_PAD_DOWN;
+	assert(bm2600_input_poll_nav(0) == BM26_NAV_DOWN);
+	mock_pad_state[1] = 0;
+	assert(bm2600_input_poll_nav(0) == BM26_NAV_NONE);
+
+	/* 2. 8BitDo M30 2.4G (venca3-24) on slot 1:
+	 *    axes 0..2 pegged at 0 must NOT pull Left; axes 3/4 drive directions;
+	 *    physical A button (bit 2 / HOST_PAD_X) fires in-game & confirms in OSD;
+	 *    physical Y button (bit 0 / HOST_PAD_A) must NOT falsely confirm/fire. */
+	reset_mock_pads();
+	bm2600_input_init();
+	mock_pad_state[1] = HOST_PAD_LEFT; /* Simulate stale/raw kernel state */
+	snprintf(mock_pad_info[1].usb_id, sizeof(mock_pad_info[1].usb_id), "venca3-24");
+	mock_pad_info[1].known = 0;
+	mock_pad_info[1].generation = 1;
+	mock_pad_info_valid[1] = 1;
+	mock_pad_input[1].axis_mask = 0x1Fu;
+	mock_pad_input[1].axes[0] = {0, 0, 255};
+	mock_pad_input[1].axes[1] = {0, 0, 255};
+	mock_pad_input[1].axes[2] = {0, 0, 255};
+	mock_pad_input[1].axes[3] = {128, 0, 255}; /* M30 X centered */
+	mock_pad_input[1].axes[4] = {128, 0, 255}; /* M30 Y centered */
+	mock_pad_input_valid[1] = 1;
+
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert((console.riot().peek(0x0280) & 0xF0) == 0xF0); /* No phantom Left */
+	assert(bm2600_input_poll_nav(0) == BM26_NAV_NONE);
+
+	/* M30 physical Y (bit 0 / HOST_PAD_A) must not confirm OSD or fire. */
+	mock_pad_state[1] = HOST_PAD_A;
+	mock_pad_buttons[1] = (1u << 0);
+	assert(bm2600_input_poll_nav(0) == BM26_NAV_NONE);
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert(console.controller(Controller::Left).read(Controller::Six) == true); /* Fire HIGH (unpressed) */
+
+	/* M30 physical A (bit 2 / HOST_PAD_X) confirms OSD & triggers Fire 1! */
+	mock_pad_state[1] = HOST_PAD_X;
+	mock_pad_buttons[1] = (1u << 2);
+	assert(bm2600_input_poll_nav(0) == BM26_NAV_OK);
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert(console.controller(Controller::Left).read(Controller::Six) == false); /* Fire LOW (pressed) */
+
+	/* M30 X axis moved right after being centered drives Right cleanly. */
+	mock_pad_state[1] = 0;
+	mock_pad_buttons[1] = 0;
+	mock_pad_input[1].axes[3] = {255, 0, 255};
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert((console.riot().peek(0x0280) & 0x80) == 0x00); /* P1 Right LOW */
+
+	/* 3. Unrecognized generic (!known) USB gamepad with axis 0 pegged at 0 (min):
+	 *    must NOT pull Left or claim a port, while its hat D-pad works immediately. */
+	reset_mock_pads();
+	bm2600_input_init();
+	mock_pad_state[0] = HOST_PAD_LEFT; /* kernel AxisDirection(0) saw 0 -> stuck Left */
+	snprintf(mock_pad_info[0].usb_id, sizeof(mock_pad_info[0].usb_id), "ven9999-1");
+	mock_pad_info[0].known = 0;
+	mock_pad_info[0].generation = 1;
+	mock_pad_info_valid[0] = 1;
+	mock_pad_input[0].has_dpad = 1;
+	mock_pad_input[0].dpad = 0;
+	mock_pad_input[0].axis_mask = 0x03u;
+	mock_pad_input[0].axes[0] = {0, 0, 255};   /* Pegged at min (never centered) */
+	mock_pad_input[0].axes[1] = {128, 0, 255}; /* Y centered */
+	mock_pad_input_valid[0] = 1;
+
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert(bm2600_usb_pad_for_player(0) == -1);
+	assert((console.riot().peek(0x0280) & 0xF0) == 0xF0); /* Not stuck Left! */
+	assert(bm2600_input_poll_nav(0) == BM26_NAV_NONE);
+
+	/* Pressing Right on hat D-pad works immediately and claims P1. */
+	mock_pad_input[0].dpad = HOST_JOY_RIGHT;
+	bm2600_input_poll_game(&osys, &console, 0, 0);
+	console.riot().update();
+	assert(bm2600_usb_pad_for_player(0) == 0);
+	assert((console.riot().peek(0x0280) & 0x80) == 0x00); /* P1 Right LOW */
+	assert((console.riot().peek(0x0280) & 0x40) == 0x40); /* P1 Left HIGH */
+
+	reset_mock_pads();
+}
+
+/* ---- Test 6: OSD & Live Controller/Paddle Test rendering ----------------- */
 
 static void test_osd_render(void)
 {
@@ -384,6 +622,7 @@ static void test_osd_render(void)
 	bm2600_osd_handle_nav(BM26_NAV_OK);
 	assert(bm2600_osd_is_test_mode() == 1);
 
+	mock_paddles_online = 1;
 	mock_gpio_pot[0][0] = 64;
 	mock_gpio_pot[0][1] = 192;
 	mock_gpio_joy[0] = HOST_JOY_LEFT;
@@ -398,6 +637,7 @@ int main(void)
 	test_pot_scaling();
 	test_gpio_auto_detect();
 	test_stella_4paddles_and_joysticks();
+	test_usb_gamepads();
 	test_osd_render();
 	printf("All BM2600Pad hostsim unit tests PASSED!\n");
 	return 0;

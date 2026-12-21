@@ -31,6 +31,7 @@
 
 #include "input.h"
 #include "bm2600.h"
+#include "../gamepad_profiles.h"
 #include "../host.h"
 #include "../usb_hid_keys.h"
 
@@ -56,17 +57,25 @@ static const double NAV_REPEAT_DELAY = 0.35;
 static const double NAV_REPEAT_RATE  = 0.08;
 
 /* BM800Pad-identical GPIO Joystick/Paddle Auto-Detection state.
- * DE-9 pins 1 (Up), 2 (Down), and 6 (Fire) are physically unconnected on
- * Atari CX30 paddles, so activity on any of them proves a joystick is
- * connected even if the RP2040 reports a non-0xFF reading (e.g. older
- * firmware, ADC noise, or a 7800/Sega joystick driving Pin 5/9). */
-#define GPIO_JOY_ONLY_MASK     (HOST_JOY_UP | HOST_JOY_DOWN | HOST_JOY_FIRE)
+ * DE-9 pins 1 (Up), 2 (Down), and 6 (Fire) (plus optional Fire2) are physically
+ * unconnected on Atari CX30 paddles, so activity on any of them proves a
+ * joystick is connected even if the RP2040 reports a non-0xFF reading (e.g.
+ * older firmware, ADC noise, or a 7800/Sega joystick driving Pin 5/9). */
+#define GPIO_JOY_ONLY_MASK     (HOST_JOY_UP | HOST_JOY_DOWN | HOST_JOY_FIRE | HOST_JOY_FIRE2)
 #define GPIO_PADDLE_WAKE_DELTA 8
 
 static int gpio_auto_joy_override[2] = {0, 0};
 static int gpio_auto_snap[2][2]      = {{-1, -1}, {-1, -1}};
 static int gpio_auto_prev_present[2] = {0, 0};
 static int gpio_auto_prev_joy_only[2] = {0, 0};
+
+/* Dynamic USB gamepad -> Player 1/2 assignment (matching BM800Pad so dummy HID
+ * gamepads such as wireless keyboard receivers never hijack Player 1) plus
+ * per-slot center-latch guards for generic (!known) USB gamepads whose unused
+ * axes sit pegged at min/max. */
+static int      usb_port_pad[2] = {-1, -1};
+static unsigned usb_pad_gen[HOST_PADS] = {0, 0, 0, 0};
+static int      usb_pad_axis_centered[HOST_PADS][2] = {{0, 0}, {0, 0}, {0, 0}, {0, 0}};
 
 void bm2600_input_init(void)
 {
@@ -76,6 +85,12 @@ void bm2600_input_init(void)
 		gpio_auto_snap[p][1] = -1;
 		gpio_auto_prev_present[p] = 0;
 		gpio_auto_prev_joy_only[p] = 0;
+		usb_port_pad[p] = -1;
+	}
+	for (int i = 0; i < HOST_PADS; i++) {
+		usb_pad_gen[i] = 0;
+		usb_pad_axis_centered[i][0] = 0;
+		usb_pad_axis_centered[i][1] = 0;
 	}
 	bm2600_input_flush();
 }
@@ -105,6 +120,13 @@ int bm2600_gpio_paddle_present(int port)
 	if (port < 0 || port > 1)
 		return 0;
 	return host_gpio_paddle(port, 0) >= 0 || host_gpio_paddle(port, 1) >= 0;
+}
+
+int bm2600_usb_pad_for_player(int player)
+{
+	if (player < 0 || player > 1)
+		return -1;
+	return usb_port_pad[player];
 }
 
 void bm2600_gpio_auto_update(void)
@@ -181,18 +203,143 @@ struct joy_state {
 	int fire, fire5;
 };
 
-static void merge_pad_joy(int pad, int is_genesis, struct joy_state *j)
-{
-	if (pad < 0)
-		return;
-	if (pad & HOST_PAD_UP)    j->up = 1;
-	if (pad & HOST_PAD_DOWN)  j->down = 1;
-	if (pad & HOST_PAD_LEFT)  j->left = 1;
-	if (pad & HOST_PAD_RIGHT) j->right = 1;
+struct usb_pad_sample {
+	int connected;
+	int up, down, left, right;
+	int fire1, fire2;
+	int select, start, home, l, r;
+	int any_active;
+};
 
-	if (pad & HOST_PAD_A)
+static int eval_generic_axis(const struct host_pad_axis *ax, int *centered_latch)
+{
+	if (!ax || ax->maximum <= ax->minimum)
+		return 0;
+	int64_t min_v = ax->minimum;
+	int64_t max_v = ax->maximum;
+	int64_t centre = (min_v + max_v) / 2;
+	int64_t threshold = (max_v - min_v) / 4;
+	int64_t val = ax->value;
+	if (val >= centre - threshold && val <= centre + threshold) {
+		*centered_latch = 1;
+		return 0;
+	}
+	if (!*centered_latch)
+		return 0;
+	return (val < centre - threshold) ? -1 : 1;
+}
+
+static void read_usb_pad_sample(int slot, struct usb_pad_sample *out)
+{
+	memset(out, 0, sizeof(*out));
+	int raw = host_pad_state(slot);
+	if (raw < 0) {
+		usb_pad_gen[slot] = 0;
+		usb_pad_axis_centered[slot][0] = 0;
+		usb_pad_axis_centered[slot][1] = 0;
+		return;
+	}
+
+	out->connected = 1;
+
+	struct host_pad_info pinfo;
+	int has_info = host_pad_info(slot, &pinfo);
+	if (has_info && pinfo.generation != usb_pad_gen[slot]) {
+		usb_pad_gen[slot] = pinfo.generation;
+		usb_pad_axis_centered[slot][0] = 0;
+		usb_pad_axis_centered[slot][1] = 0;
+	}
+
+	struct host_pad_input pi;
+	int has_input = host_pad_input(slot, &pi);
+
+	if (has_info && !pinfo.known && has_input) {
+		const struct bma_gamepad_profile *prof = BMA_GamepadProfile(pinfo.usb_id, 0);
+		if (pi.dpad & HOST_JOY_UP)    out->up = 1;
+		if (pi.dpad & HOST_JOY_DOWN)  out->down = 1;
+		if (pi.dpad & HOST_JOY_LEFT)  out->left = 1;
+		if (pi.dpad & HOST_JOY_RIGHT) out->right = 1;
+
+		int ax_x = prof->axis_x;
+		int ax_y = prof->axis_y;
+		if (ax_x >= 0 && ax_x < HOST_PAD_AXES && (pi.axis_mask & (1u << ax_x))) {
+			int dx = eval_generic_axis(&pi.axes[ax_x], &usb_pad_axis_centered[slot][0]);
+			if (dx < 0) out->left = 1;
+			if (dx > 0) out->right = 1;
+		}
+		if (ax_y >= 0 && ax_y < HOST_PAD_AXES && (pi.axis_mask & (1u << ax_y))) {
+			int dy = eval_generic_axis(&pi.axes[ax_y], &usb_pad_axis_centered[slot][1]);
+			if (dy < 0) out->up = 1;
+			if (dy > 0) out->down = 1;
+		}
+	} else {
+		if (raw & HOST_PAD_UP)    out->up = 1;
+		if (raw & HOST_PAD_DOWN)  out->down = 1;
+		if (raw & HOST_PAD_LEFT)  out->left = 1;
+		if (raw & HOST_PAD_RIGHT) out->right = 1;
+	}
+
+	out->select = (raw & HOST_PAD_SELECT) != 0;
+	out->start  = (raw & HOST_PAD_START) != 0;
+	out->home   = (raw & HOST_PAD_HOME) != 0;
+	out->l      = (raw & HOST_PAD_L) != 0;
+	out->r      = (raw & HOST_PAD_R) != 0;
+
+	uint32_t btns = host_pad_buttons(slot);
+	if (has_info) {
+		const struct bma_gamepad_profile *prof = BMA_GamepadProfile(pinfo.usb_id, pinfo.known);
+		int confirm_bit = prof->menu_confirm_button;
+		if (confirm_bit > 0 && confirm_bit < 32) {
+			/* Custom-layout pads (e.g. 8BitDo M30 2.4G: physical A = bit 2). */
+			out->fire1 = (btns & (UINT32_C(1) << confirm_bit)) != 0;
+		} else {
+			out->fire1 = (raw & HOST_PAD_A) != 0;
+		}
+		out->fire2 = (raw & HOST_PAD_B) != 0;
+	} else {
+		out->fire1 = (raw & HOST_PAD_A) != 0;
+		out->fire2 = (raw & HOST_PAD_B) != 0;
+	}
+
+	out->any_active = out->up || out->down || out->left || out->right ||
+	                  out->fire1 || out->fire2 || out->select || out->start ||
+	                  out->home || out->l || out->r || (btns != 0);
+}
+
+static void poll_all_usb_pads(struct usb_pad_sample pads[HOST_PADS])
+{
+	for (int i = 0; i < HOST_PADS; i++)
+		read_usb_pad_sample(i, &pads[i]);
+
+	for (int pl = 0; pl < 2; pl++) {
+		if (usb_port_pad[pl] >= 0 && !pads[usb_port_pad[pl]].connected)
+			usb_port_pad[pl] = -1;
+	}
+
+	for (int i = 0; i < HOST_PADS; i++) {
+		if (!pads[i].connected || !pads[i].any_active)
+			continue;
+		if (i == usb_port_pad[0] || i == usb_port_pad[1])
+			continue;
+		if (usb_port_pad[0] < 0)
+			usb_port_pad[0] = i;
+		else if (usb_port_pad[1] < 0)
+			usb_port_pad[1] = i;
+	}
+}
+
+static void merge_pad_joy(const struct usb_pad_sample *pad, int is_genesis, struct joy_state *j)
+{
+	if (!pad || !pad->connected)
+		return;
+	if (pad->up)    j->up = 1;
+	if (pad->down)  j->down = 1;
+	if (pad->left)  j->left = 1;
+	if (pad->right) j->right = 1;
+
+	if (pad->fire1)
 		j->fire = 1;
-	if (pad & HOST_PAD_B) {
+	if (pad->fire2) {
 		if (is_genesis)
 			j->fire5 = 1;
 		else
@@ -295,45 +442,47 @@ enum bm2600_hotkey bm2600_input_poll_game(OSystem *osystem, Console *console,
 	int con_reset  = pulse_reset  || host_key_down(K_F2);
 	int con_select = pulse_select || host_key_down(K_F3);
 
-	/* USB Gamepads. */
-	int pad0 = host_pad_state(0);
-	int pad1 = host_pad_state(1);
+	/* USB Gamepads (all 4 slots polled for hotkeys/switches; dynamic P1/P2 assignment). */
+	struct usb_pad_sample pads[HOST_PADS];
+	poll_all_usb_pads(pads);
 
-	if (pad0 >= 0) {
-		int sel   = (pad0 & HOST_PAD_SELECT) != 0;
-		int st    = (pad0 & HOST_PAD_START) != 0;
-		int combo = sel && st;
-		int home  = (pad0 & HOST_PAD_HOME) != 0;
-		int qs    = sel && ((pad0 & HOST_PAD_R) != 0);
-		int ql    = sel && ((pad0 & HOST_PAD_L) != 0);
+	int any_combo = 0;
+	int any_home  = 0;
+	int any_qs    = 0;
+	int any_ql    = 0;
 
-		if ((combo && !prev_pad_combo) || (home && !prev_pad_home))
-			hk = BM26_HK_MENU;
-		else if (qs && !prev_pad_qs)
-			hk = BM26_HK_QUICK_SAVE;
-		else if (ql && !prev_pad_ql)
-			hk = BM26_HK_QUICK_LOAD;
-
-		prev_pad_combo = combo;
-		prev_pad_home  = home;
-		prev_pad_qs    = qs;
-		prev_pad_ql    = ql;
+	for (int i = 0; i < HOST_PADS; i++) {
+		if (!pads[i].connected)
+			continue;
+		int sel = pads[i].select;
+		int st  = pads[i].start;
+		if (sel && st)        any_combo = 1;
+		if (pads[i].home)     any_home  = 1;
+		if (sel && pads[i].r) any_qs    = 1;
+		if (sel && pads[i].l) any_ql    = 1;
 
 		if (st && !sel)
 			con_reset = 1;
-		if (sel && !st && !(pad0 & (HOST_PAD_L | HOST_PAD_R)))
+		if (sel && !st && !pads[i].l && !pads[i].r)
 			con_select = 1;
-
-		merge_pad_joy(pad0, is_gen[p1], &j[p1]);
-	} else {
-		prev_pad_combo = 0;
-		prev_pad_home  = 0;
-		prev_pad_qs    = 0;
-		prev_pad_ql    = 0;
 	}
 
-	if (pad1 >= 0)
-		merge_pad_joy(pad1, is_gen[p2], &j[p2]);
+	if ((any_combo && !prev_pad_combo) || (any_home && !prev_pad_home))
+		hk = BM26_HK_MENU;
+	else if (any_qs && !prev_pad_qs)
+		hk = BM26_HK_QUICK_SAVE;
+	else if (any_ql && !prev_pad_ql)
+		hk = BM26_HK_QUICK_LOAD;
+
+	prev_pad_combo = any_combo;
+	prev_pad_home  = any_home;
+	prev_pad_qs    = any_qs;
+	prev_pad_ql    = any_ql;
+
+	if (usb_port_pad[0] >= 0)
+		merge_pad_joy(&pads[usb_port_pad[0]], is_gen[p1], &j[p1]);
+	if (usb_port_pad[1] >= 0)
+		merge_pad_joy(&pads[usb_port_pad[1]], is_gen[p2], &j[p2]);
 
 	/* GPIO DE-9 Ports 1 & 2 (exact BM800Pad pinout + RP2040 UART3 paddles). */
 	int jack_gpio_paddles[2] = {0, 0};
@@ -373,22 +522,30 @@ enum bm2600_hotkey bm2600_input_poll_game(OSystem *osystem, Console *console,
 		}
 	}
 
-	/* Apply combined inputs to Stella's Event table. */
+	/* Apply combined inputs to Stella's Event table.
+	 * Suppress JoystickZero/One events on jacks currently configured as Paddles:
+	 * Stella's Paddles::update() binds JoystickZeroUp/Down to Paddle 1 (and
+	 * JoystickOneUp/Down to Paddle 3), so leaving them active causes P1/P2
+	 * stick Up/Down (or thumbstick diagonals) to move the other player's paddle. */
 	Event &ev = osystem->eventHandler().event();
+	int joy0_is_paddles = (lctrl.jack() == Controller::Left  && ltype == Controller::Paddles) ||
+	                      (rctrl.jack() == Controller::Left  && rtype == Controller::Paddles);
+	int joy1_is_paddles = (lctrl.jack() == Controller::Right && ltype == Controller::Paddles) ||
+	                      (rctrl.jack() == Controller::Right && rtype == Controller::Paddles);
 
-	ev.set(Event::JoystickZeroUp,    j[0].up);
-	ev.set(Event::JoystickZeroDown,  j[0].down);
-	ev.set(Event::JoystickZeroLeft,  j[0].left);
-	ev.set(Event::JoystickZeroRight, j[0].right);
-	ev.set(Event::JoystickZeroFire,  j[0].fire);
-	ev.set(Event::JoystickZeroFire5, j[0].fire5);
+	ev.set(Event::JoystickZeroUp,    joy0_is_paddles ? 0 : j[0].up);
+	ev.set(Event::JoystickZeroDown,  joy0_is_paddles ? 0 : j[0].down);
+	ev.set(Event::JoystickZeroLeft,  joy0_is_paddles ? 0 : j[0].left);
+	ev.set(Event::JoystickZeroRight, joy0_is_paddles ? 0 : j[0].right);
+	ev.set(Event::JoystickZeroFire,  joy0_is_paddles ? 0 : j[0].fire);
+	ev.set(Event::JoystickZeroFire5, joy0_is_paddles ? 0 : j[0].fire5);
 
-	ev.set(Event::JoystickOneUp,     j[1].up);
-	ev.set(Event::JoystickOneDown,   j[1].down);
-	ev.set(Event::JoystickOneLeft,   j[1].left);
-	ev.set(Event::JoystickOneRight,  j[1].right);
-	ev.set(Event::JoystickOneFire,   j[1].fire);
-	ev.set(Event::JoystickOneFire5,  j[1].fire5);
+	ev.set(Event::JoystickOneUp,     joy1_is_paddles ? 0 : j[1].up);
+	ev.set(Event::JoystickOneDown,   joy1_is_paddles ? 0 : j[1].down);
+	ev.set(Event::JoystickOneLeft,   joy1_is_paddles ? 0 : j[1].left);
+	ev.set(Event::JoystickOneRight,  joy1_is_paddles ? 0 : j[1].right);
+	ev.set(Event::JoystickOneFire,   joy1_is_paddles ? 0 : j[1].fire);
+	ev.set(Event::JoystickOneFire5,  joy1_is_paddles ? 0 : j[1].fire5);
 
 	/* Keep Stelladaptor axis events neutral so Joystick::update() never sees
 	 * phantom deflections; real GPIO paddles use setDirectResistance() above. */
@@ -466,20 +623,24 @@ enum bm2600_hotkey bm2600_input_poll_game(OSystem *osystem, Console *console,
 
 static enum bm2600_nav poll_pad_gpio_nav_level(int test_mode)
 {
-	int pad = host_pad_state(0);
+	struct usb_pad_sample pads[HOST_PADS];
+	poll_all_usb_pads(pads);
 
-	if (pad >= 0) {
-		int combo = (pad & (HOST_PAD_SELECT | HOST_PAD_START)) == (HOST_PAD_SELECT | HOST_PAD_START);
-		if (combo || (pad & HOST_PAD_HOME)) return BM26_NAV_MENU;
-		if (pad & HOST_PAD_B) return BM26_NAV_BACK;
+	for (int i = 0; i < HOST_PADS; i++) {
+		if (!pads[i].connected)
+			continue;
+		if ((pads[i].select && pads[i].start) || pads[i].home)
+			return BM26_NAV_MENU;
+		if (pads[i].fire2)
+			return BM26_NAV_BACK;
 		if (!test_mode) {
-			if (pad & HOST_PAD_UP)    return BM26_NAV_UP;
-			if (pad & HOST_PAD_DOWN)  return BM26_NAV_DOWN;
-			if (pad & HOST_PAD_LEFT)  return BM26_NAV_LEFT;
-			if (pad & HOST_PAD_RIGHT) return BM26_NAV_RIGHT;
-			if (pad & HOST_PAD_A)     return BM26_NAV_OK;
-			if (pad & HOST_PAD_L)     return BM26_NAV_PGUP;
-			if (pad & HOST_PAD_R)     return BM26_NAV_PGDN;
+			if (pads[i].up)    return BM26_NAV_UP;
+			if (pads[i].down)  return BM26_NAV_DOWN;
+			if (pads[i].left)  return BM26_NAV_LEFT;
+			if (pads[i].right) return BM26_NAV_RIGHT;
+			if (pads[i].fire1) return BM26_NAV_OK;
+			if (pads[i].l)     return BM26_NAV_PGUP;
+			if (pads[i].r)     return BM26_NAV_PGDN;
 		}
 	}
 

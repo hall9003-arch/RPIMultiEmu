@@ -895,15 +895,24 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 			draw_pot_bar(fb, pitch, vx, vy, vw, vh, 174, base_y + 41, 130, p1);
 		}
 
-		int pad0 = host_pad_state(0);
-		int pad1 = host_pad_state(1);
-		snprintf(buf, sizeof(buf), "USB Pads: P1=%s  P2=%s",
-		         pad0 >= 0 ? "Connected" : "None",
-		         pad1 >= 0 ? "Connected" : "None");
+		int usb_count = 0;
+		for (int i = 0; i < HOST_PADS; i++) {
+			if (host_pad_state(i) >= 0)
+				usb_count++;
+		}
+		int p1_slot = bm2600_usb_pad_for_player(0);
+		int p2_slot = bm2600_usb_pad_for_player(1);
+		char p1s[8], p2s[8];
+		if (p1_slot >= 0) snprintf(p1s, sizeof(p1s), "#%d", p1_slot + 1); else strcpy(p1s, "--");
+		if (p2_slot >= 0) snprintf(p2s, sizeof(p2s), "#%d", p2_slot + 1); else strcpy(p2s, "--");
+		snprintf(buf, sizeof(buf), "USB Pads: %d  (P1:%s P2:%s)", usb_count, p1s, p2s);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 184, buf, BM26_COL_MUTED, -1, 37);
-		snprintf(buf, sizeof(buf), "UART3 Bridge: %s",
-		         (bm2600_gpio_paddle_present(0) || bm2600_gpio_paddle_present(1))
-		         ? "Paddles Detected" : "Idle / No Paddles");
+		const char *bridge_str = "Offline / Idle";
+		if (bm2600_gpio_paddle_present(0) || bm2600_gpio_paddle_present(1))
+			bridge_str = "Online (Paddles)";
+		else if (host_gpio_paddles_online())
+			bridge_str = "Online (No Paddles)";
+		snprintf(buf, sizeof(buf), "UART3 Bridge: %s", bridge_str);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 198, buf, BM26_COL_TEXT, -1, 37);
 
 		render_footer(fb, pitch, vx, vy, vw, vh, "Esc / Bksp / Pad B: Back");

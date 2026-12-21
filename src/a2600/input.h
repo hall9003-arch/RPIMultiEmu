@@ -68,6 +68,10 @@ int bm2600_gpio_port_paddles(int port);
 /* Returns 1 if RP2040-Zero currently reports at least one paddle on PORT (0 or 1). */
 int bm2600_gpio_paddle_present(int port);
 
+/* Returns the USB gamepad slot (0..HOST_PADS-1) dynamically assigned to
+ * logical player PLAYER (0 or 1), or -1 if no USB gamepad has claimed it. */
+int bm2600_usb_pad_for_player(int player);
+
 /* Converts an RP2040 POT value (0..228, or -1 if absent) into Stella analog
  * resistance in Ohms (0..max_ohm, or -1 when absent). */
 int32_t bm2600_pot_to_ohms(int pot, int range_mode);

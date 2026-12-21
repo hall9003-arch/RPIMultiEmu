@@ -70,7 +70,8 @@ STELLA_CXX_OBJS := $(addprefix $(OBJDIR)/st/,$(STELLA_CXX_SRCS:.cxx=.o))
 BM26_APP_OBJS   := \
 	$(OBJDIR)/bm2600pad_test.o \
 	$(OBJDIR)/input.o \
-	$(OBJDIR)/osd.o
+	$(OBJDIR)/osd.o \
+	$(OBJDIR)/gamepad_profiles.o
 
 FBNPAD_CXXFLAGS := -std=gnu++14 -Wall -Wextra -Wno-unused-parameter -O2 \
                    -DRPIMULTIEMU_VERSION=\"0.1.0\" -DRPIMULTIEMU_GIT=\"test\" \
@@ -108,6 +109,10 @@ $(OBJDIR)/input.o: $(ROOT)/src/a2600/input.cpp
 $(OBJDIR)/osd.o: $(ROOT)/src/a2600/osd.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(BM26_CXXFLAGS) -c -o $@ $<
+
+$(OBJDIR)/gamepad_profiles.o: $(ROOT)/src/gamepad_profiles.c $(ROOT)/src/gamepad_profiles.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 -Wall -Wextra -Wno-unused-parameter -O2 -I$(ROOT)/src -c -o $@ $<
 
 bm2600pad_test: $(BM26_APP_OBJS) $(STELLA_C_OBJS) $(STELLA_CXX_OBJS)
 	$(CXX) -o $@ $(BM26_APP_OBJS) $(STELLA_C_OBJS) $(STELLA_CXX_OBJS) -lm
