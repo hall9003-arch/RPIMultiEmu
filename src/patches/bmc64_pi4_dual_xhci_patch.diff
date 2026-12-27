@@ -1,5 +1,4 @@
 diff --git a/make_all.sh b/make_all.sh
-index 0000000..1111111 100755
 --- a/make_all.sh
 +++ b/make_all.sh
 @@ -254,6 +254,10 @@ fi
@@ -28,7 +27,6 @@ index 0000000..1111111 100755
  VICE_LINK_ARTIFACTS=(
         src/core/libcore.a
 diff --git a/src/viceapp.h b/src/viceapp.h
-index 0000000..1111111 100644
 --- a/src/viceapp.h
 +++ b/src/viceapp.h
 @@ -39,6 +39,9 @@
@@ -85,7 +83,6 @@ index 0000000..1111111 100644
    CEMMCDevice mEMMC;
    int mNetworkDevice;
 diff --git a/src/viceapp.cpp b/src/viceapp.cpp
-index 0000000..1111111 100644
 --- a/src/viceapp.cpp
 +++ b/src/viceapp.cpp
 @@ -47,6 +47,108 @@ static const unsigned int WIFI_TCP_RECEIVE_WINDOW_SEGMENTS = 44;
@@ -244,7 +241,6 @@ index 0000000..1111111 100644
    return true;
  }
 diff --git a/src/kernel.cpp b/src/kernel.cpp
-index 0000000..1111111 100644
 --- a/src/kernel.cpp
 +++ b/src/kernel.cpp
 @@ -952,18 +952,33 @@ void CKernel::SetupUSBGamepads() {
