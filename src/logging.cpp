@@ -29,7 +29,8 @@
 CLogDevice::CLogDevice(CDevice *pSerial)
     : m_pSerial(pSerial), m_Destination(HOST_LOG_UART), m_pFile(0),
       m_QueueRead(0), m_QueueWrite(0), m_QueueLength(0), m_Dropped(0),
-      m_LastSync(0), m_bUnsynced(false) {}
+      m_LastSync(0), m_bUnsynced(false), m_bStartupSync(false),
+      m_bFlushing(false) {}
 
 bool CLogDevice::SetDestination(int destination) {
   if (destination == m_Destination) {
@@ -62,6 +63,17 @@ int CLogDevice::Write(const void *pBuffer, size_t nCount) {
   }
   if (destination == HOST_LOG_FILE) {
     WriteFile(pBuffer, nCount);
+    if (m_bStartupSync && !m_bFlushing && m_pFile != 0) {
+#ifdef __aarch64__
+      unsigned long daif;
+      asm volatile("mrs %0, daif" : "=r"(daif));
+      if ((daif & 0xC0) == 0) {
+        Flush();
+      }
+#else
+      Flush();
+#endif
+    }
   }
   return (int)nCount;
 }
@@ -134,6 +146,10 @@ void CLogDevice::Drain(void) {
 }
 
 void CLogDevice::Flush(void) {
+  if (m_bFlushing) {
+    return;
+  }
+  m_bFlushing = true;
   while (m_pFile != 0 && (m_QueueLength != 0 || m_Dropped != 0)) {
     Drain();
   }
@@ -141,6 +157,7 @@ void CLogDevice::Flush(void) {
     m_LastSync = CTimer::GetClockTicks();
     m_bUnsynced = false;
   }
+  m_bFlushing = false;
 }
 
 void CLogDevice::Close(void) {

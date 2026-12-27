@@ -1,5 +1,5 @@
 #
-# RPIMultiEmu — Bare-Metal Multi-Boot SD Card for Raspberry Pi 5
+# RPIMultiEmu — Bare-Metal Multi-Boot SD Card for Raspberry Pi 4
 # (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + FBNeoFullPad)
 #
 # Normal power-on (and selecting "Reboot" inside any emulator) loads the
@@ -7,16 +7,30 @@
 # tryboot.txt and triggers a clean hardware reboot into that emulator.
 #
 # Note: HDMI video settings are kept directly in this file (not via include)
-# because BMC64's Pi 5 board driver parses /config.txt directly for
+# because BMC64's Pi 4 board driver parses /config.txt directly for
 # hdmi_group and hdmi_mode to select 720p vs 1080p.
 #
 
-[pi5]
+[pi4]
 arm_64bit=1
 kernel_address=0x80000
-kernel=bootmenu-rpi5.img
-framebuffer_depth=32
-framebuffer_ignore_alpha=1
+kernel=bootmenu-rpi4.img
+armstub=armstub8-rpi4.bin
+hdmi_group:1=1
+hdmi_mode:1=4
+
+# Keep the BCM2711 PL011 UART clock at 48 MHz so UART4 (GPIO8/9) can run at
+# 921600 baud for the RP2040-Zero 4-paddle bridge (BM800Pad, BM2600Pad, FBNeoFullPad).
+init_uart_clock=48000000
+
+# GeeekPi DeskPi Lite (Pi 4, DP-0009) front USB 2.0 ports:
+# Routes the Pi 4's USB-C OTG port to the BCM2711 internal xHCI USB 2.0 host
+# controller (bare-metal equivalent of Linux's dtoverlay=dwc2,dr_mode=host),
+# enabling the 2 front USB 2.0 ports alongside the 4 rear USB-A ports (6 total)
+# in the Boot Menu, BM7800, BM800Pad, BMColeco, BM2600Pad, and FBNeoFullPad.
+# Safe to leave enabled on a bare Pi 4; comment out or set usb_otg=0 in
+# cmdline*.txt / *.cfg to disable.
+otg_mode=1
 
 [all]
 disable_overscan=1
@@ -31,6 +45,7 @@ cmdline=cmdline.txt
 # Other useful HDMI modes (hdmi_group=1):
 #   hdmi_mode=4   720p  60 Hz (NTSC)    hdmi_mode=19  720p  50 Hz (PAL)
 #   hdmi_mode=16  1080p 60 Hz (NTSC)    hdmi_mode=31  1080p 50 Hz (PAL)
+# For CRT shader + curvature, 1080p (hdmi_mode=16) gives the sharpest scanlines.
 
 # Uncomment if you get no picture
 #hdmi_safe=1

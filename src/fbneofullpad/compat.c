@@ -56,7 +56,11 @@ unsigned cpu_features_get_core_amount(void)
 void cpu_features_get_model_name(char *name, int len)
 {
 	if (name && len > 0)
+#if defined(RASPPI) && RASPPI == 4
+		snprintf(name, (size_t)len, "Raspberry Pi 4 ARMv8");
+#else
 		snprintf(name, (size_t)len, "Raspberry Pi 5 ARMv8");
+#endif
 }
 
 __attribute__((weak))

@@ -1,5 +1,5 @@
 //
-// bootmenu.h - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 5.
+// bootmenu.h - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 4.
 //
 // RPIMultiEmu Boot Menu
 //
@@ -20,8 +20,8 @@
 #ifndef BM_BOOTMENU_H_
 #define BM_BOOTMENU_H_
 
-#if !defined(RASPPI) || RASPPI < 5
-#error "RPIMultiEmu Boot Menu supports Raspberry Pi 5 only."
+#if !defined(RASPPI) || RASPPI < 4
+#error "RPIMultiEmu Boot Menu supports Raspberry Pi 4 and 5 only."
 #endif
 
 #include <SDCard/emmc.h>
@@ -44,6 +44,9 @@
 #include <circle/usb/usbgamepad.h>
 #include <circle/usb/usbhcidevice.h>
 #include <circle/usb/usbkeyboard.h>
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+#include <circle/usb/xhcisharedmemallocator.h>
+#endif
 #include <fatfs/ff.h>
 #include <stdint.h>
 
@@ -138,7 +141,18 @@ private:
   CCPUThrottle mCPUThrottle;
   CEMMCDevice mEMMC;
   FATFS mFileSystem;
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  CXHCISharedMemAllocator mUSBSharedMem;
   CUSBHCIDevice mUSBHCI;
+  CXHCIDevice mUSBHCIInternal;
+#else
+  CUSBHCIDevice mUSBHCI;
+#endif
+
+  bool m_bUSBReady;
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  bool m_bUSBInternalReady;
+#endif
 
   CBcmFrameBuffer *m_pFB;
   unsigned m_nFBWidth;

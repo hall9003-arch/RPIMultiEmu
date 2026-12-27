@@ -1,8 +1,8 @@
 #
-# Makefile for the RPIMultiEmu BM7800 (Atari 7800) kernel image (Raspberry Pi 5, 64-bit).
+# Makefile for the RPIMultiEmu BM7800 (Atari 7800) kernel image (Raspberry Pi 4, 64-bit).
 #
 # Run ./make_all.sh once first; it fetches/builds circle-stdlib and compiles
-# all RPIMultiEmu Pi 5 kernels (including bm7800-rpi5.img).
+# all RPIMultiEmu Pi 4 kernels (including bm7800-rpi4.img).
 # ./build_sdcard.sh stages the complete 6-system SD card in build/sdcard/.
 #
 
@@ -15,14 +15,14 @@ endif
 include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
-ifneq ($(RASPPI),5)
-$(error RPIMultiEmu supports Raspberry Pi 5 only (RASPPI=$(RASPPI)))
+ifneq ($(RASPPI),4)
+$(error RPIMultiEmu (rpi4 branch) supports Raspberry Pi 4 only (RASPPI=$(RASPPI)))
 endif
 
 RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
 RPIMULTIEMU_GIT ?= $(shell sh tools/version.sh --git)
 
-TARGET ?= bm7800-rpi5
+TARGET ?= bm7800-rpi4
 
 PRO_DIR := third_party/prosystem
 include src/port/bm7800.mk
@@ -37,9 +37,8 @@ OBJS = src/main.o src/kernel.o src/logging.o src/options.o src/gamepad_profiles.
        src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o \
        src/av/video.o src/av/sound.o src/av/hdmisound.o src/av/scaler.o \
        src/kms/common/filter.o src/kms/common/modes.o \
-       src/kms/pi5/dlist.o src/kms/pi5/hvs.o src/kms/pi5/display.o \
-       src/kms/pi5/phy.o src/kms/pi5/modeset.o \
-       src/pi45/board.o src/pi45/fan.o \
+       src/kms/pi4/dlist.o src/kms/pi4/hvs.o src/kms/pi4/display.o \
+       src/kms/pi4/phy.o src/kms/pi4/modeset.o \
        src/v3d/gpu.o src/v3d/draw.o src/v3d/crt.o src/v3d/shaders.o
 
 # Smooth scaling and the ARM CRT fallback benefit heavily from -O3 auto-vectorization.
@@ -90,8 +89,8 @@ LIBS := $(PRO_LIB) \
 
 EXTRACLEAN += $(OBJS) src/*.o src/*.d src/port/*.d src/sdcard/*.d \
               src/av/*.o src/av/*.d src/kms/common/*.o src/kms/common/*.d \
-              src/kms/pi5/*.o src/kms/pi5/*.d src/v3d/*.o src/v3d/*.d \
-              src/pi45/*.o src/pi45/*.d bm7800-rpi5.*
+              src/kms/pi4/*.o src/kms/pi4/*.d src/v3d/*.o src/v3d/*.d \
+              bm7800-rpi4.*
 
 .PHONY: distclean
 

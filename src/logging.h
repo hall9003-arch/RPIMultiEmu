@@ -53,6 +53,7 @@ public:
 
   void Drain(void);
   void Flush(void);
+  void SetStartupSync(bool enable) { m_bStartupSync = enable; }
   void Close(void);
 
 private:
@@ -70,6 +71,8 @@ private:
   unsigned m_Dropped;
   unsigned m_LastSync;
   bool m_bUnsynced;
+  volatile bool m_bStartupSync;
+  bool m_bFlushing;
 };
 
 #endif

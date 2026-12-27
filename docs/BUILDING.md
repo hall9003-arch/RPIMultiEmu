@@ -11,15 +11,16 @@ sudo apt-get install -y build-essential texinfo git curl wget xz-utils imagemagi
 
 `get_gnu_toolchain.sh` automatically downloads and caches the pinned `aarch64-none-elf` Arm GNU Toolchain (`15.2.rel1`) into `~/.cache/rpimultiemu/toolchains/`. To use an already-installed `aarch64-none-elf-gcc` on `PATH`, set `RPIMULTIEMU_ALLOW_ANY_TOOLCHAIN=1`.
 
-## Building the Raspberry Pi 5 6-System SD Card
+## Building the Raspberry Pi 4 6-System SD Card
 
 ```bash
-# Run PC unit tests, build all 5 in-repo Pi 5 kernels (BM7800, Boot Menu,
-# BMColeco, BM2600Pad, FBNeoFullPad), build BM800Pad from hall9003-arch/BM800Pad
-# (experiment branch), fetch BMC64, verify, and stage build/sdcard/
+# Run PC unit tests, build all 5 in-repo Pi 4 kernels (BM7800, Boot Menu,
+# BMColeco, BM2600Pad, FBNeoFullPad) + armstub8-rpi4.bin with GeeekPi DeskPi Lite
+# dual-xHCI front USB support, build BM800Pad (bm800rpi4) from hall9003-arch/BM800Pad
+# (main branch), fetch BMC64, verify, and stage build/sdcard/
 ./build_sdcard.sh
 
-# Or build BM800Pad independently into build/bm800pad/:
+# Or build BM800Pad (bm800rpi4) independently into build/bm800pad/:
 ./build_bm800pad.sh
 
 # Or pass a pre-built BM800Pad directory or zip:
@@ -31,15 +32,15 @@ Copy everything inside `build/sdcard/` to the root of a FAT32-formatted SD card.
 
 ## Fast Iteration During Development
 
-After running `./make_all.sh` once, `circle-stdlib` and Circle's FatFS addon are already built for Raspberry Pi 5. Rebuild individual kernels quickly with:
+After running `./make_all.sh` once, `circle-stdlib`, Circle's FatFS addon, and `armstub8-rpi4.bin` are already built for Raspberry Pi 4. Rebuild individual kernels quickly with:
 
 ```bash
 source ./get_gnu_toolchain.sh
-make -j$(nproc)                          # bm7800-rpi5.img
-make -f Makefile.bootmenu -j$(nproc)     # bootmenu-rpi5.img
-make -f Makefile.coleco -j$(nproc)       # bmcoleco-rpi5.img
-make -f Makefile.a2600 -j$(nproc)        # bm2600pad-rpi5.img
-make -f Makefile.fbneofullpad -j$(nproc) # fbneofullpad-rpi5.img
+make -j$(nproc)                          # bm7800-rpi4.img
+make -f Makefile.bootmenu -j$(nproc)     # bootmenu-rpi4.img
+make -f Makefile.coleco -j$(nproc)       # bmcoleco-rpi4.img
+make -f Makefile.a2600 -j$(nproc)        # bm2600pad-rpi4.img
+make -f Makefile.fbneofullpad -j$(nproc) # fbneofullpad-rpi4.img
 ```
 
 Or rebuild all 5 in-repo kernels and re-stage without cleaning `circle-stdlib`:
@@ -59,5 +60,5 @@ tools/pi4scaler/run_tests.sh
 
 ## Building via GitHub Actions (No Local Linux Required)
 
-Push this repository to GitHub. The workflow in `.github/workflows/build.yml` runs all PC tests, compiles all 5 in-repo Raspberry Pi 5 kernels, builds `BM800Pad` (`experiment` branch) for Pi 5, assembles and verifies the 6-system SD card layout, and publishes the downloadable artifact:
-- **`rpimultiemu-pi5`** — RPIMultiEmu 6-system Bare-Metal Multi-Boot SD card for Raspberry Pi 5 (`BM7800` + `BM800Pad` + `BMC64` + `BMColeco` + `BM2600Pad` + `FBNeoFullPad`)
+Push this repository to GitHub. The workflow in `.github/workflows/build.yml` runs all PC tests, compiles all 5 in-repo Raspberry Pi 4 kernels + `armstub8-rpi4.bin`, builds `BM800Pad` (`main` branch, `bm800rpi4`) for Pi 4, assembles and verifies the 6-system SD card layout, and publishes the downloadable artifact:
+- **`rpimultiemu-pi4`** — RPIMultiEmu 6-system Bare-Metal Multi-Boot SD card for Raspberry Pi 4 (`BM7800` + `BM800Pad` + `BMC64` + `BMColeco` + `BM2600Pad` + `FBNeoFullPad`) with GeeekPi DeskPi Lite front USB support

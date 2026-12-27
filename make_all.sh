@@ -1,12 +1,13 @@
 #!/bin/bash
 #
-# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs) and all
-# in-repo RPIMultiEmu bare-metal kernels for Raspberry Pi 5 (64-bit):
-#   - bm7800-rpi5.img       (Atari 7800 ProSystem)
-#   - bootmenu-rpi5.img     (RPIMultiEmu 6-system Boot Menu)
-#   - bmcoleco-rpi5.img     (ColecoVision / Gearcoleco)
-#   - bm2600pad-rpi5.img    (Atari 2600 VCS / Stella + 4-Paddle)
-#   - fbneofullpad-rpi5.img (FinalBurn Neo Full + 4-Paddle)
+# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs), Circle's Pi 4
+# ARM stub (armstub8-rpi4.bin), and all in-repo RPIMultiEmu bare-metal kernels
+# for Raspberry Pi 4 (64-bit) with GeeekPi DeskPi Lite dual-xHCI front USB:
+#   - bm7800-rpi4.img       (Atari 7800 ProSystem)
+#   - bootmenu-rpi4.img     (RPIMultiEmu 6-system Boot Menu)
+#   - bmcoleco-rpi4.img     (ColecoVision / Gearcoleco)
+#   - bm2600pad-rpi4.img    (Atari 2600 VCS / Stella + 4-Paddle)
+#   - fbneofullpad-rpi4.img (FinalBurn Neo Full + 4-Paddle)
 #
 #   ./make_all.sh [--skip-patches]
 #
@@ -22,18 +23,18 @@ SKIP_PATCHES=0
 for arg in "$@"
 do
     case "$arg" in
-        pi5) ;;
+        pi4) ;;
         --skip-patches) SKIP_PATCHES=1 ;;
         *) echo "Usage: $0 [--skip-patches]" >&2; exit 1 ;;
     esac
 done
 
-RASPI=5
-BM7800=bm7800-rpi5
-BOOTMENU=bootmenu-rpi5
-COLECO=bmcoleco-rpi5
-A2600=bm2600pad-rpi5
-FBNEOFULLPAD=fbneofullpad-rpi5
+RASPI=4
+BM7800=bm7800-rpi4
+BOOTMENU=bootmenu-rpi4
+COLECO=bmcoleco-rpi4
+A2600=bm2600pad-rpi4
+FBNEOFULLPAD=fbneofullpad-rpi4
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
 then
@@ -107,6 +108,11 @@ echo "=============================================================="
 make -C "$CIRCLE_HOME/addon/fatfs" -j"$(nproc)"
 
 echo "=============================================================="
+echo "BUILD ARMSTUB (armstub8-rpi4.bin)"
+echo "=============================================================="
+make -C "$CIRCLE_HOME/boot" armstub64
+
+echo "=============================================================="
 echo "BUILD BM7800 (${BM7800}.img)"
 echo "=============================================================="
 cd "$SRC_DIR"
@@ -148,4 +154,4 @@ then
 fi
 
 echo
-echo "Built ${BM7800}.img, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEOFULLPAD}.img for Raspberry Pi 5"
+echo "Built ${BM7800}.img, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, ${FBNEOFULLPAD}.img, and armstub8-rpi4.bin for Raspberry Pi 4"

@@ -78,7 +78,7 @@ public:
 
   // Which driver puts the picture on the screen (the video_driver option):
   // the firmware's framebuffer, or BMA800XL's own display lists on the HVS
-  // (src/kms/pi4/ or, on the Pi 5, src/kms/pi5/; docs/PI5.md), on the firmware's video mode or (Kms)
+  // (src/kms/pi4/ or, on the Pi 5, src/kms/pi5/; docs/PI4.md), on the firmware's video mode or (Kms)
   // with BMA800XL setting the mode too.
   enum class Driver { Firmware, Hvs, Kms };
 

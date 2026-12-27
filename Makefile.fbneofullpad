@@ -1,13 +1,13 @@
 #
 # Makefile.fbneofullpad - builds the bare-metal FBNeoFullPad (Full FinalBurn Neo
-# Complete Romset + Raspberry Pi 5 GPIO Joysticks & 4-Player Paddles + Per-Game
-# Configs) kernel image for Raspberry Pi 5 in RPIMultiEmu.
+# Complete Romset + Raspberry Pi 4 GPIO Joysticks & 4-Player Paddles + Per-Game
+# Configs) kernel image for Raspberry Pi 4 in RPIMultiEmu.
 #
 # Compiles upstream FBNeo's Makefile.common + Makefile.all without
 # SUPPORT_SPLIT_DRIVER so every arcade board, console, and home computer
 # supported by FinalBurn Neo is built in.
 #
-#   make -f Makefile.fbneofullpad TARGET=fbneofullpad-rpi5
+#   make -f Makefile.fbneofullpad TARGET=fbneofullpad-rpi4
 #
 
 ROOT := $(CURDIR)
@@ -23,14 +23,14 @@ endif
 include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
-ifneq ($(RASPPI),5)
-$(error FBNeoFullPad supports Raspberry Pi 5 only (RASPPI=$(RASPPI)))
+ifneq ($(RASPPI),4)
+$(error FBNeoFullPad (rpi4 branch) supports Raspberry Pi 4 only (RASPPI=$(RASPPI)))
 endif
 
 RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
 RPIMULTIEMU_GIT     ?= $(shell sh tools/version.sh --git)
 
-TARGET ?= fbneofullpad-rpi5
+TARGET ?= fbneofullpad-rpi4
 
 BUILD := build/fbneofullpad
 
@@ -43,9 +43,8 @@ OBJS = src/main.o $(BUILD)/kernel.o $(BUILD)/logging.o src/options.o src/gamepad
        src/sdcard/sd_fs_fatfs.o src/sdcard/sd_fs_file.o \
        src/av/video.o src/av/sound.o src/av/hdmisound.o src/av/scaler.o \
        src/kms/common/filter.o src/kms/common/modes.o \
-       src/kms/pi5/dlist.o src/kms/pi5/hvs.o src/kms/pi5/display.o \
-       src/kms/pi5/phy.o src/kms/pi5/modeset.o \
-       src/pi45/board.o src/pi45/fan.o \
+       src/kms/pi4/dlist.o src/kms/pi4/hvs.o src/kms/pi4/display.o \
+       src/kms/pi4/phy.o src/kms/pi4/modeset.o \
        src/v3d/gpu.o src/v3d/draw.o src/v3d/crt.o src/v3d/shaders.o
 
 src/av/scaler.o: OPTIMIZE = -O3

@@ -1,5 +1,5 @@
 //
-// main.cpp - Entry point for the RPIMultiEmu Boot Menu kernel (Pi 5).
+// main.cpp - Entry point for the RPIMultiEmu Boot Menu kernel (Pi 4).
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by

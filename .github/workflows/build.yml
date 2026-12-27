@@ -1,4 +1,4 @@
-name: Build RPIMultiEmu (Pi 5)
+name: Build RPIMultiEmu (Pi 4)
 
 on:
   push:
@@ -46,13 +46,13 @@ jobs:
       - name: Ensure scripts are executable
         run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
 
-      - name: Build RPIMultiEmu Pi 5 kernels
+      - name: Build RPIMultiEmu Pi 4 kernels
         run: ./build_sdcard.sh --kernels-only --skip-tests
 
-      - name: Upload Pi 5 kernels
+      - name: Upload Pi 4 kernels
         uses: actions/upload-artifact@v4
         with:
-          name: kernels-pi5
+          name: kernels-pi4
           path: build/kernels/
           if-no-files-found: error
           retention-days: 1
@@ -74,15 +74,15 @@ jobs:
           path: ~/.cache/rpimultiemu/toolchains
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
-      - name: Build BM800Pad (Pi 5, experiment branch)
+      - name: Build BM800Pad (Pi 4, main branch)
         run: |
           chmod +x build_bm800pad.sh get_gnu_toolchain.sh
           ./build_bm800pad.sh --out build/bm800pad
 
-      - name: Upload Pi 5 BM800Pad SD card files
+      - name: Upload Pi 4 BM800Pad SD card files
         uses: actions/upload-artifact@v4
         with:
-          name: bm800pad-pi5
+          name: bm800pad-pi4
           path: build/bm800pad/
           if-no-files-found: error
           retention-days: 1
@@ -93,28 +93,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download Pi 5 kernels
+      - name: Download Pi 4 kernels
         uses: actions/download-artifact@v4
         with:
-          name: kernels-pi5
+          name: kernels-pi4
           path: build/kernels
 
-      - name: Download Pi 5 BM800Pad files
+      - name: Download Pi 4 BM800Pad files
         uses: actions/download-artifact@v4
         with:
-          name: bm800pad-pi5
+          name: bm800pad-pi4
           path: build/bm800pad
 
-      - name: Assemble and verify RPIMultiEmu 6-system Pi 5 SD card
+      - name: Assemble and verify RPIMultiEmu 6-system Pi 4 SD card
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x build_sdcard.sh check_release_files.sh tools/version.sh
           ./build_sdcard.sh --from-kernels build/kernels --bm800pad-dir build/bm800pad --out build/sdcard --skip-tests
 
-      - name: Upload RPIMultiEmu Pi 5 SD card image
+      - name: Upload RPIMultiEmu Pi 4 SD card image
         uses: actions/upload-artifact@v4
         with:
-          name: rpimultiemu-pi5
+          name: rpimultiemu-pi4
           path: build/sdcard/
           if-no-files-found: error

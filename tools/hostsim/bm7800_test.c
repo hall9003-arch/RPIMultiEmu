@@ -283,20 +283,25 @@ static void test_bootmenu_config_and_tryboot(void)
 	bm_bootmenu_parse_cfg("last=bmfbneofull\ntimeout=5\n", &s);
 	assert(s.last_target == BM_TARGET_FBNEOFULLPAD);
 
-	/* Multi-boot SD card targets Raspberry Pi 5 only */
-	assert(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4) == NULL);
-	assert(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 4) == NULL);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 5), "bm7800-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 5), "bm800pad-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 5), "bmc64-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 5), "bmcoleco-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600PAD, 5), "bm2600pad-rpi5.img") == 0);
-	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_FBNEOFULLPAD, 5), "fbneofullpad-rpi5.img") == 0);
+	/* Multi-boot SD card (rpi4 branch) targets Raspberry Pi 4 only */
+	assert(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 5) == NULL);
+	assert(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 5) == NULL);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM7800, 4), "bm7800-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM800PAD, 4), "bm800pad-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMC64, 4), "bmc64-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BMCOLECO, 4), "bmcoleco-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_BM2600PAD, 4), "bm2600pad-rpi4.img") == 0);
+	assert(strcmp(bm_bootmenu_kernel_file(BM_TARGET_FBNEOFULLPAD, 4), "fbneofullpad-rpi4.img") == 0);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "[pi4]") == NULL);
-	assert(strstr(tb, "[pi5]") != NULL);
-	assert(strstr(tb, "kernel=bm7800-rpi5.img") != NULL);
+	assert(strstr(tb, "[pi5]") == NULL);
+	assert(strstr(tb, "[pi4]") != NULL);
+	assert(strstr(tb, "kernel=bm7800-rpi4.img") != NULL);
+	assert(strstr(tb, "armstub=armstub8-rpi4.bin") != NULL);
+	assert(strstr(tb, "init_uart_clock=48000000") != NULL);
+	assert(strstr(tb, "otg_mode=1") != NULL);
+	assert(strstr(tb, "hdmi_group:1=1") != NULL);
+	assert(strstr(tb, "hdmi_mode:1=4") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm7800.txt") != NULL);
 	assert(strstr(tb, "hdmi_group=1") != NULL);
 	assert(strstr(tb, "hdmi_mode=4") != NULL);
@@ -304,28 +309,30 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(strstr(tb, "include config-common.txt") == NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM800PAD, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "[pi4]") == NULL);
-	assert(strstr(tb, "kernel=bm800pad-rpi5.img") != NULL);
+	assert(strstr(tb, "[pi5]") == NULL);
+	assert(strstr(tb, "kernel=bm800pad-rpi4.img") != NULL);
+	assert(strstr(tb, "otg_mode=1") != NULL);
 	assert(strstr(tb, "enable_uart=0") == NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm800pad.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMC64, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmc64-rpi5.img") != NULL);
+	assert(strstr(tb, "kernel=bmc64-rpi4.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmc64.txt") != NULL);
 	assert(strstr(tb, "hdmi_group=1") != NULL);
 	assert(strstr(tb, "hdmi_mode=4") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BMCOLECO, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bmcoleco-rpi5.img") != NULL);
+	assert(strstr(tb, "kernel=bmcoleco-rpi4.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bmcoleco.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM2600PAD, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=bm2600pad-rpi5.img") != NULL);
+	assert(strstr(tb, "kernel=bm2600pad-rpi4.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm2600pad.txt") != NULL);
 
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_FBNEOFULLPAD, tb, sizeof(tb)) > 0);
-	assert(strstr(tb, "kernel=fbneofullpad-rpi5.img") != NULL);
+	assert(strstr(tb, "kernel=fbneofullpad-rpi4.img") != NULL);
 	assert(strstr(tb, "device_tree_address=0x12000000") != NULL);
+	assert(strstr(tb, "otg_mode=1") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-fbneofullpad.txt") != NULL);
 
 	/* C64 ROM filename + size matching (canonical & VICE 3.x names) */

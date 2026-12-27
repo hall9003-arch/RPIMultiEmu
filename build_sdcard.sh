@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # build_sdcard.sh - runs PC tests, compiles the in-repo RPIMultiEmu kernels
-# for Raspberry Pi 5, and stages a ready-to-copy 6-system bare-metal FAT32
-# SD card image in build/sdcard/:
+# for Raspberry Pi 4 (with GeeekPi DeskPi Lite front USB support), and stages
+# a ready-to-copy 6-system bare-metal FAT32 SD card image in build/sdcard/:
 #   1. Atari 7800 ProSystem   (BM7800)       -> /atari7800/{bios,roms,states}
 #   2. Atari 800XL / XE/5200  (BM800Pad)     -> /atari800/{ROM,disks,programs,carts,tapes,states}
 #   3. Commodore 64           (BMC64)        -> /C64/{bios,disks,carts,tapes,prg,snapshots}
@@ -63,34 +63,39 @@ then
 fi
 
 IN_REPO_KERNELS=(
-    "bootmenu-rpi5.img"
-    "bm7800-rpi5.img"
-    "bmcoleco-rpi5.img"
-    "bm2600pad-rpi5.img"
-    "fbneofullpad-rpi5.img"
+    "bootmenu-rpi4.img"
+    "bm7800-rpi4.img"
+    "bmcoleco-rpi4.img"
+    "bm2600pad-rpi4.img"
+    "fbneofullpad-rpi4.img"
 )
+ARMSTUB_SRC="$SRC_DIR/third_party/circle-stdlib/libs/circle/boot/armstub8-rpi4.bin"
 
 if [ -z "$KERNELS_DIR" ]
 then
     KERNELS_DIR="$BUILD_DIR/kernels"
     echo "=============================================================="
-    echo "BUILDING RPIMultiEmu Pi 5 KERNELS"
+    echo "BUILDING RPIMultiEmu Pi 4 KERNELS"
     echo "=============================================================="
-    if [ "$SKIP_PATCHES" -eq 1 ] && [ "$(built_raspi)" = "5" ]
+    if [ "$SKIP_PATCHES" -eq 1 ] && [ "$(built_raspi)" = "4" ]
     then
         source "$SRC_DIR/get_gnu_toolchain.sh"
-        make TARGET="bm7800-rpi5" -j"$(nproc)"
-        make -f Makefile.bootmenu TARGET="bootmenu-rpi5" -j"$(nproc)"
-        make -f Makefile.coleco TARGET="bmcoleco-rpi5" -j"$(nproc)"
-        make -f Makefile.a2600 TARGET="bm2600pad-rpi5" -j"$(nproc)"
+        if [ ! -s "$ARMSTUB_SRC" ]
+        then
+            make -C "$SRC_DIR/third_party/circle-stdlib/libs/circle/boot" armstub64
+        fi
+        make TARGET="bm7800-rpi4" -j"$(nproc)"
+        make -f Makefile.bootmenu TARGET="bootmenu-rpi4" -j"$(nproc)"
+        make -f Makefile.coleco TARGET="bmcoleco-rpi4" -j"$(nproc)"
+        make -f Makefile.a2600 TARGET="bm2600pad-rpi4" -j"$(nproc)"
         "$SRC_DIR/get_fbneo.sh"
-        make -f Makefile.fbneofullpad TARGET="fbneofullpad-rpi5" -j"$(nproc)"
-        FBNEOFULLPAD_END_HEX=$(aarch64-none-elf-nm -n "fbneofullpad-rpi5.elf" | awk '$3 == "_end" { print $1; exit }')
-        FBNEOFULLPAD_IMG_BYTES=$(wc -c < "fbneofullpad-rpi5.img")
-        echo "  fbneofullpad-rpi5.img: ${FBNEOFULLPAD_IMG_BYTES} bytes, _end=0x${FBNEOFULLPAD_END_HEX} (limit 0x10080000)"
+        make -f Makefile.fbneofullpad TARGET="fbneofullpad-rpi4" -j"$(nproc)"
+        FBNEOFULLPAD_END_HEX=$(aarch64-none-elf-nm -n "fbneofullpad-rpi4.elf" | awk '$3 == "_end" { print $1; exit }')
+        FBNEOFULLPAD_IMG_BYTES=$(wc -c < "fbneofullpad-rpi4.img")
+        echo "  fbneofullpad-rpi4.img: ${FBNEOFULLPAD_IMG_BYTES} bytes, _end=0x${FBNEOFULLPAD_END_HEX} (limit 0x10080000)"
         if [ -n "$FBNEOFULLPAD_END_HEX" ] && [ $((0x$FBNEOFULLPAD_END_HEX)) -gt $((0x10080000)) ]
         then
-            echo "ERROR: fbneofullpad-rpi5.elf _end (0x${FBNEOFULLPAD_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
+            echo "ERROR: fbneofullpad-rpi4.elf _end (0x${FBNEOFULLPAD_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
             exit 1
         fi
     else
@@ -114,10 +119,16 @@ then
         fi
         cp "$SRC_DIR/$k" "$KERNELS_DIR/"
     done
+    if [ ! -s "$ARMSTUB_SRC" ]
+    then
+        echo "Expected ARM stub was not created: $ARMSTUB_SRC" >&2
+        exit 1
+    fi
+    cp "$ARMSTUB_SRC" "$KERNELS_DIR/armstub8-rpi4.bin"
 
     if [ "$KERNELS_ONLY" -eq 1 ]
     then
-        echo "Staged RPIMultiEmu Pi 5 kernels in $KERNELS_DIR ($(sh tools/version.sh))"
+        echo "Staged RPIMultiEmu Pi 4 kernels and armstub8-rpi4.bin in $KERNELS_DIR ($(sh tools/version.sh))"
         exit 0
     fi
 fi
@@ -177,7 +188,7 @@ then
 elif [ -n "$BM800PAD_DIR" ]
 then
     BM800PAD_ROOT="$BM800PAD_DIR"
-elif [ -s "$BUILD_DIR/bm800pad/kernel_2712.img" ]
+elif [ -s "$BUILD_DIR/bm800pad/kernel8-rpi4.img" ]
 then
     BM800PAD_ROOT="$BUILD_DIR/bm800pad"
 else
@@ -185,9 +196,9 @@ else
     BM800PAD_ROOT="$BUILD_DIR/bm800pad"
 fi
 
-if [ ! -f "$BM800PAD_ROOT/kernel_2712.img" ]
+if [ ! -f "$BM800PAD_ROOT/kernel8-rpi4.img" ]
 then
-    FOUND=$(find "$BM800PAD_ROOT" -maxdepth 2 -name "kernel_2712.img" -print -quit)
+    FOUND=$(find "$BM800PAD_ROOT" -maxdepth 2 -name "kernel8-rpi4.img" -print -quit)
     [ -n "$FOUND" ] && BM800PAD_ROOT=$(dirname "$FOUND")
 fi
 
@@ -196,9 +207,9 @@ python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv
 
 # Locate archive root (handle either flat zip or single top-level folder).
 C64_ROOT="$TMP_C64"
-if [ ! -f "$C64_ROOT/kernel_2712.img" ]
+if [ ! -f "$C64_ROOT/kernel8.img" ]
 then
-    FOUND=$(find "$TMP_C64" -maxdepth 2 -name "kernel_2712.img" -print -quit)
+    FOUND=$(find "$TMP_C64" -maxdepth 2 -name "kernel8.img" -print -quit)
     [ -n "$FOUND" ] && C64_ROOT=$(dirname "$FOUND")
 fi
 
@@ -211,28 +222,42 @@ do
     fi
 done
 
-if [ ! -s "$BM800PAD_ROOT/kernel_2712.img" ]
+ARMSTUB_BIN=""
+if [ -s "$KERNELS_DIR/armstub8-rpi4.bin" ]
 then
-    echo "BM800Pad package is missing Pi 5 kernel (kernel_2712.img) in $BM800PAD_ROOT" >&2
+    ARMSTUB_BIN="$KERNELS_DIR/armstub8-rpi4.bin"
+elif [ -s "$BM800PAD_ROOT/armstub8-rpi4.bin" ]
+then
+    ARMSTUB_BIN="$BM800PAD_ROOT/armstub8-rpi4.bin"
+else
+    echo "Missing armstub8-rpi4.bin in $KERNELS_DIR (and $BM800PAD_ROOT)" >&2
     exit 1
 fi
 
-if [ ! -s "$C64_ROOT/kernel_2712.img" ]
+if [ ! -s "$BM800PAD_ROOT/kernel8-rpi4.img" ]
 then
-    echo "BMC64 release archive is missing Pi 5 kernel (kernel_2712.img)." >&2
+    echo "BM800Pad package is missing Pi 4 kernel (kernel8-rpi4.img) in $BM800PAD_ROOT" >&2
+    exit 1
+fi
+
+if [ ! -s "$C64_ROOT/kernel8.img" ]
+then
+    echo "BMC64 release archive is missing Pi 4 kernel (kernel8.img)." >&2
     exit 1
 fi
 
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR" "$OUT_DIR/firmware" "$OUT_DIR/licenses"
 
-# 1. Raspberry Pi 5 shared DTBs, overlays, and Wi-Fi firmware.
-cp "$SRC_DIR/sdcard/firmware/bcm2712-rpi-5-b.dtb" \
-   "$SRC_DIR/sdcard/firmware/bcm2712d0-rpi-5-b.dtb" \
-   "$SRC_DIR/sdcard/firmware/bcm2712-rpi-500.dtb" \
+# 1. Raspberry Pi 4 shared firmware, DTBs, ARM stub, and Wi-Fi firmware.
+cp "$SRC_DIR/sdcard/firmware/bcm2711-rpi-4-b.dtb" \
+   "$SRC_DIR/sdcard/firmware/bcm2711-rpi-400.dtb" \
+   "$SRC_DIR/sdcard/firmware/fixup4.dat" \
+   "$SRC_DIR/sdcard/firmware/start4.elf" \
+   "$SRC_DIR/sdcard/firmware/LICENCE.broadcom" \
    "$SRC_DIR/sdcard/firmware/COPYING.linux" \
    "$OUT_DIR/"
-cp -r "$SRC_DIR/sdcard/firmware/overlays" "$OUT_DIR/"
+cp "$ARMSTUB_BIN" "$OUT_DIR/armstub8-rpi4.bin"
 if [ -d "$BM800PAD_ROOT/firmware" ]
 then
     cp -r "$BM800PAD_ROOT"/firmware/* "$OUT_DIR/firmware/"
@@ -244,7 +269,7 @@ fi
 [ -f "$BM800PAD_ROOT/wpa_supplicant.conf.example" ] && cp "$BM800PAD_ROOT/wpa_supplicant.conf.example" "$OUT_DIR/"
 
 # 2. System 1: Atari 7800 (BM7800) -> /atari7800/{bios,roms,states}
-cp "$KERNELS_DIR/bm7800-rpi5.img" "$OUT_DIR/bm7800-rpi5.img"
+cp "$KERNELS_DIR/bm7800-rpi4.img" "$OUT_DIR/bm7800-rpi4.img"
 mkdir -p "$OUT_DIR/atari7800/bios" "$OUT_DIR/atari7800/roms" "$OUT_DIR/atari7800/states"
 cp "$SRC_DIR/docs/ROM_README.txt" "$OUT_DIR/atari7800/bios/README.txt"
 printf '%s\r\n' "Place Atari 7800 cartridge images here: .a78 .bin .cdf" > "$OUT_DIR/atari7800/roms/README.txt"
@@ -252,7 +277,7 @@ printf '%s\r\n' "Saved states (.s0 - .s9) are stored here automatically." > "$OU
 
 # 3. System 2: Atari 800XL / XE / 5200 (BM800Pad) -> /atari800/{ROM,disks,programs,carts,tapes,states}
 #    (BM800Pad uses root=/atari800 in cmdline-bm800pad.txt)
-cp "$BM800PAD_ROOT/kernel_2712.img" "$OUT_DIR/bm800pad-rpi5.img"
+cp "$BM800PAD_ROOT/kernel8-rpi4.img" "$OUT_DIR/bm800pad-rpi4.img"
 mkdir -p "$OUT_DIR/atari800"
 for item in ROM disks programs carts tapes states
 do
@@ -267,7 +292,7 @@ done
 # 4. System 3: Commodore 64 (BMC64) -> unified /C64/{bios,disks,carts,tapes,prg,snapshots}
 #    (settings.txt sets dir_convention=1 so BMC64 natively browses /C64/<dir>;
 #     the Boot Menu automatically syncs BIOS/drive ROMs from /C64/bios/ into /C64/.)
-cp "$C64_ROOT/kernel_2712.img" "$OUT_DIR/bmc64-rpi5.img"
+cp "$C64_ROOT/kernel8.img" "$OUT_DIR/bmc64-rpi4.img"
 [ -f "$C64_ROOT/machines.txt" ] && cp "$C64_ROOT/machines.txt" "$OUT_DIR/"
 cp "$SRC_DIR/sdcard/settings.txt" "$OUT_DIR/settings.txt"
 mkdir -p "$OUT_DIR/C64" "$OUT_DIR/tmp"
@@ -298,20 +323,20 @@ printf '%s\r\n' "Place Commodore 64 program files here: .prg .p00" > "$OUT_DIR/C
 printf '%s\r\n' "BMC64 snapshots are stored here." > "$OUT_DIR/C64/snapshots/README.txt"
 
 # 5. System 4: ColecoVision (BMColeco / Gearcoleco) -> /coleco/{bios,roms,states}
-cp "$KERNELS_DIR/bmcoleco-rpi5.img" "$OUT_DIR/bmcoleco-rpi5.img"
+cp "$KERNELS_DIR/bmcoleco-rpi4.img" "$OUT_DIR/bmcoleco-rpi4.img"
 mkdir -p "$OUT_DIR/coleco/bios" "$OUT_DIR/coleco/roms" "$OUT_DIR/coleco/states"
 cp "$SRC_DIR/docs/COLECO_BIOS_README.txt" "$OUT_DIR/coleco/bios/README.txt"
 printf '%s\r\n' "Place ColecoVision cartridge images here: .col .cv .rom .bin .zip" > "$OUT_DIR/coleco/roms/README.txt"
 printf '%s\r\n' "BMColeco saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/coleco/states/README.txt"
 
 # 6. System 5: Atari 2600 VCS (BM2600Pad / Stella + GPIO/4-Paddles) -> /atari2600/{roms,states}
-cp "$KERNELS_DIR/bm2600pad-rpi5.img" "$OUT_DIR/bm2600pad-rpi5.img"
+cp "$KERNELS_DIR/bm2600pad-rpi4.img" "$OUT_DIR/bm2600pad-rpi4.img"
 mkdir -p "$OUT_DIR/atari2600/roms" "$OUT_DIR/atari2600/states"
 printf '%s\r\n' "Place Atari 2600 cartridge images here: .a26 .bin .rom .zip (no BIOS required)." > "$OUT_DIR/atari2600/roms/README.txt"
 printf '%s\r\n' "BM2600Pad saved states (.s0 - .s9) are stored here automatically." > "$OUT_DIR/atari2600/states/README.txt"
 
 # 7. System 6: FinalBurn Neo Full + GPIO/4-Paddles (FBNeoFullPad) -> /fbneofullpad/{bios,roms,states,saves,configs}
-cp "$KERNELS_DIR/fbneofullpad-rpi5.img" "$OUT_DIR/fbneofullpad-rpi5.img"
+cp "$KERNELS_DIR/fbneofullpad-rpi4.img" "$OUT_DIR/fbneofullpad-rpi4.img"
 mkdir -p "$OUT_DIR/fbneofullpad/bios/fbneo" "$OUT_DIR/fbneofullpad/roms" \
          "$OUT_DIR/fbneofullpad/states" "$OUT_DIR/fbneofullpad/saves/fbneo" \
          "$OUT_DIR/fbneofullpad/configs"
@@ -336,8 +361,8 @@ fi
 cp -r "$SRC_DIR"/sdcard/licenses/* "$OUT_DIR/licenses/"
 cp "$SRC_DIR/LICENSE" "$OUT_DIR/LICENSE.txt"
 
-# 9. Install 6-system Boot Menu kernel and RPIMultiEmu configs (Pi 5).
-cp "$KERNELS_DIR/bootmenu-rpi5.img" "$OUT_DIR/bootmenu-rpi5.img"
+# 9. Install 6-system Boot Menu kernel and RPIMultiEmu configs (Pi 4).
+cp "$KERNELS_DIR/bootmenu-rpi4.img" "$OUT_DIR/bootmenu-rpi4.img"
 cp "$SRC_DIR/sdcard/config.txt"                "$OUT_DIR/config.txt"
 cp "$SRC_DIR/sdcard/cmdline.txt"               "$OUT_DIR/cmdline.txt"
 cp "$SRC_DIR/sdcard/cmdline-bm7800.txt"        "$OUT_DIR/cmdline-bm7800.txt"
@@ -348,11 +373,11 @@ cp "$SRC_DIR/sdcard/cmdline-bm2600pad.txt"     "$OUT_DIR/cmdline-bm2600pad.txt"
 cp "$SRC_DIR/sdcard/cmdline-fbneofullpad.txt"  "$OUT_DIR/cmdline-fbneofullpad.txt"
 cp "$SRC_DIR/docs/SDCARD_README.txt"           "$OUT_DIR/README.txt"
 
-# 10. Verify every required RPIMultiEmu Pi 5 SD card file and kernel version string.
+# 10. Verify every required RPIMultiEmu Pi 4 SD card file and kernel version string.
 if ! "$SRC_DIR/check_release_files.sh" "$OUT_DIR"
 then
     echo "BUILD FAILED: RPIMultiEmu SD card files in $OUT_DIR are not complete." >&2
     exit 1
 fi
 
-echo "Staged RPIMultiEmu 6-system bare-metal SD card (Pi 5) in $OUT_DIR ($(sh tools/version.sh))"
+echo "Staged RPIMultiEmu 6-system bare-metal SD card (Pi 4) in $OUT_DIR ($(sh tools/version.sh))"

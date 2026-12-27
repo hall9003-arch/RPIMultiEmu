@@ -1,4 +1,4 @@
-RPIMultiEmu — Bare-Metal Multi-Boot SD Card (Pi 5)
+RPIMultiEmu — Bare-Metal Multi-Boot SD Card (Pi 4)
 ==================================================
 Atari 7800 (BM7800) + Atari 800XL (BM800Pad) + Commodore 64 (BMC64) + ColecoVision (BMColeco) + Atari 2600 (BM2600Pad) + FinalBurn Neo Full + Paddles (FBNeoFullPad)
 
@@ -7,7 +7,17 @@ Quick Start
 1. Copy ALL files and folders from this directory to the root of a
    FAT32-formatted microSD card.
 2. Add your BIOS and game files into each system's subdirectory (see below).
-3. Insert the SD card into a Raspberry Pi 5 (5 / 500 / 500+) and power on.
+3. Insert the SD card into a Raspberry Pi 4 B or Pi 400 (including the
+   GeeekPi DeskPi Lite DP-0009 case) and power on.
+
+GeeekPi DeskPi Lite Front USB 2.0 Ports
+---------------------------------------
+config.txt and tryboot.txt enable otg_mode=1 by default so the 2 front USB 2.0
+ports on the GeeekPi DeskPi Lite (DP-0009) case work alongside the 4 rear USB-A
+ports (6 ports total, hot-pluggable) in the Boot Menu, BM7800, BM800Pad,
+BMColeco, BM2600Pad, and FBNeoFullPad. (Safe on a bare Pi 4; comment out
+otg_mode=1 in config.txt or add usb_otg=0 to cmdline*.txt to disable. Note:
+upstream BMC64 uses the 4 rear USB-A ports only.)
 
 Per-System Subdirectory Layout
 ------------------------------
@@ -88,7 +98,7 @@ Atari 2600 (BM2600Pad / Stella) Controls
                             Start (Console Reset), Select (Game Select)
 - Console Switches: F2 (Reset), F3 (Select), F4 (Color/B&W),
                     F5 (Left Diff A/B), F6 (Right Diff A/B)
-- GPIO Joysticks & 4 Paddles (BM800Pad Dual DE-9 + RP2040-Zero UART3 GPIO 9):
+- GPIO Joysticks & 4 Paddles (BM800Pad Dual DE-9 + RP2040-Zero UART4 GPIO 9):
                    Auto-detected per port by default (joy1_mode=auto joy2_mode=auto).
                    Supports 2 Atari CX40 joysticks, 1 joystick + 2 paddles, or all
                    4 Atari CX30 paddles; includes Live Controller & Paddle Test in OSD
@@ -105,7 +115,7 @@ FinalBurn Neo Full + Paddles (FBNeoFullPad) Controls
                    5/6/7/8 or RShift (Coin P1-P4), 1/2/3/4 or Enter (Start P1-P4)
                    Gamepad (P1-P4): D-Pad + Dual Analog, A/B/X/Y/L/R/L2/R2/L3/R3,
                                     Select (Coin/Select), Start (Start)
-- GPIO Joysticks & 4 Paddles (BM800Pad Dual DE-9 + RP2040-Zero UART3 GPIO 9):
+- GPIO Joysticks & 4 Paddles (BM800Pad Dual DE-9 + RP2040-Zero UART4 GPIO 9):
                    Auto-detected per port by default (joy1_mode=auto joy2_mode=auto).
                    Supports 2 DE-9 joysticks (1- or 2-button), 1 joystick + 2 paddles,
                    or all 4 Atari CX30 paddles (P1-P4) with dynamic Mouse (ball only)
@@ -118,14 +128,14 @@ FinalBurn Neo Full + Paddles (FBNeoFullPad) Controls
 
 How Multi-Boot Works
 --------------------
-Normal power-on boots bootmenu-rpi5.img on Raspberry Pi 5.
+Normal power-on boots bootmenu-rpi4.img (with armstub8-rpi4.bin) on Raspberry Pi 4.
 Selecting a system writes a one-shot SD:/tryboot.txt and triggers Raspberry Pi
 hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
-  - bm7800-rpi5.img       (cmdline-bm7800.txt)
-  - bm800pad-rpi5.img     (cmdline-bm800pad.txt)
-  - bmc64-rpi5.img        (cmdline-bmc64.txt)
-  - bmcoleco-rpi5.img     (cmdline-bmcoleco.txt)
-  - bm2600pad-rpi5.img    (cmdline-bm2600pad.txt)
-  - fbneofullpad-rpi5.img (cmdline-fbneofullpad.txt)
-Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
+  - bm7800-rpi4.img       (cmdline-bm7800.txt)
+  - bm800pad-rpi4.img     (cmdline-bm800pad.txt)
+  - bmc64-rpi4.img        (cmdline-bmc64.txt)
+  - bmcoleco-rpi4.img     (cmdline-bmcoleco.txt)
+  - bm2600pad-rpi4.img    (cmdline-bm2600pad.txt)
+  - fbneofullpad-rpi4.img (cmdline-fbneofullpad.txt)
+Because tryboot is one-shot in Pi 4 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.

@@ -20,7 +20,9 @@
 #include "kernel.h"
 #include "gamepad_profiles.h"
 #include "logging.h"
+#if RASPPI >= 5
 #include "pi45/board.h"
+#endif
 
 #include <assert.h>
 #include <stdio.h>
@@ -59,6 +61,109 @@ void EMU_ENTRY_FN(void);
 }
 
 static const char FromKernel[] = EMU_TAG;
+
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+static char AsciiLower(char c) {
+  return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+static bool AsciiEqI(const char *a, const char *b) {
+  while (*a != '\0' && *b != '\0') {
+    if (AsciiLower(*a++) != AsciiLower(*b++)) {
+      return false;
+    }
+  }
+  return *a == *b;
+}
+
+static bool AsciiStartsWithI(const char *s, const char *prefix) {
+  while (*prefix != '\0') {
+    if (AsciiLower(*s++) != AsciiLower(*prefix++)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static char *TrimSpaces(char *s) {
+  while (*s == ' ' || *s == '\t') {
+    s++;
+  }
+  char *end = s + strlen(s);
+  while (end > s && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' ||
+                     end[-1] == '\n')) {
+    *--end = '\0';
+  }
+  return s;
+}
+
+// Inspects SD:/config.txt for an active otg_mode=1 setting that instructs the
+// Pi 4 firmware to route the USB-C OTG port to the BCM2711 internal xHCI USB
+// 2.0 host controller (used by the GeeekPi DeskPi Lite case's 2 front USB
+// ports). Also notes if a Linux-only dtoverlay=dwc2 line is present.
+static bool ReadConfigTxtOtgMode(bool *saw_dwc2) {
+  *saw_dwc2 = false;
+  FIL file;
+  if (f_open(&file, "SD:/config.txt", FA_READ) != FR_OK) {
+    return false;
+  }
+
+  bool is_pi400 = CMachineInfo::Get()->GetMachineModel() == MachineModel400;
+  bool section_applies = true;
+  bool otg_mode = false;
+  char line[160];
+  while (f_gets(line, sizeof line, &file) != 0) {
+    // Drain the remainder of an overlong line so its tail is not parsed as
+    // a separate directive.
+    size_t len = strlen(line);
+    if (len == sizeof line - 1 && line[len - 1] != '\n') {
+      char discard[64];
+      while (f_gets(discard, sizeof discard, &file) != 0) {
+        size_t dlen = strlen(discard);
+        if (dlen > 0 && discard[dlen - 1] == '\n') {
+          break;
+        }
+      }
+    }
+
+    char *hash = strchr(line, '#');
+    if (hash != 0) {
+      *hash = '\0';
+    }
+    char *p = TrimSpaces(line);
+    if (*p == '\0') {
+      continue;
+    }
+    if (*p == '[') {
+      char *close = strchr(p, ']');
+      if (close != 0) {
+        *close = '\0';
+        char *sec = TrimSpaces(p + 1);
+        section_applies = AsciiEqI(sec, "all") || AsciiEqI(sec, "pi4") ||
+                          (is_pi400 && AsciiEqI(sec, "pi400"));
+      }
+      continue;
+    }
+    if (!section_applies) {
+      continue;
+    }
+    char *eq = strchr(p, '=');
+    if (eq == 0) {
+      continue;
+    }
+    *eq++ = '\0';
+    char *key = TrimSpaces(p);
+    char *val = TrimSpaces(eq);
+    if (AsciiEqI(key, "otg_mode")) {
+      otg_mode = strcmp(val, "1") == 0;
+    } else if (AsciiEqI(key, "dtoverlay") && AsciiStartsWithI(val, "dwc2")) {
+      *saw_dwc2 = true;
+    }
+  }
+  f_close(&file);
+  return otg_mode;
+}
+#endif
 
 static const char *const kUSBVolume[HOST_USB_STICKS] = {"USB:", "USB2:", "USB3:"};
 
@@ -118,28 +223,43 @@ void CEmulatorCore::Run(unsigned nCore) {
 // CKernel
 //
 
-CKernel::CKernel(void)
-    :
 #if RASPPI >= 5
-      // Circle's default on Pi 5 is the 3-pin debug connector, which Pi 500
-      // lacks; device 0 is GPIO14/15, matching Pi 4. Device 3 is UART3
-      // (GPIO 8 TX / GPIO 9 RX) for the RP2040-Zero 4-paddle ADC bridge.
-      mSerial(0, FALSE, 0),
-      mPaddleSerial(&mInterrupt, FALSE, 3),
+// Pi 5 RP1: UART3 is on GPIO8 (TX) / GPIO9 (RX), Circle device 3.
+static const unsigned kPaddleUartDevice = 3;
+static const char kPaddleUartName[] = "UART3";
+#else
+// Pi 4 BCM2711: UART4 (ALT4) is on GPIO8 (TX) / GPIO9 (RX), Circle device 4.
+static const unsigned kPaddleUartDevice = 4;
+static const char kPaddleUartName[] = "UART4";
 #endif
+
+CKernel::CKernel(void)
+    : // Device 0 is UART0 (GPIO14/15) for console logging;
+      // kPaddleUartDevice is GPIO8 TX / GPIO9 RX for the RP2040 paddle bridge.
+      mSerial(0, FALSE, 0),
+      mPaddleSerial(&mInterrupt, FALSE, kPaddleUartDevice),
       mLog(&mSerial), mTimer(&mInterrupt), mLogger(mKernelOptions.GetLogLevel(), &mTimer),
       mGPIOManager(&mInterrupt),
       mEMMC(&mInterrupt, &mTimer, &mActLED),
-      mUSBHCI(&mInterrupt, &mTimer, TRUE), mConsole(&mSerial, &mLog),
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+      mUSBSharedMem(
+          CMemorySystem::GetCoherentPage(COHERENT_SLOT_XHCI_START),
+          CMemorySystem::GetCoherentPage(COHERENT_SLOT_XHCI_END) + PAGE_SIZE - 1),
+      mUSBHCI(&mInterrupt, &mTimer, TRUE, 0, &mUSBSharedMem),
+      mUSBHCIInternal(&mInterrupt, &mTimer, TRUE, 1, &mUSBSharedMem),
+#else
+      mUSBHCI(&mInterrupt, &mTimer, TRUE),
+#endif
+      mConsole(&mSerial, &mLog),
       mEmulatorCore(CMemorySystem::Get()),
       m_MergedModifiers(0),
       m_KeyQueueHead(0), m_KeyQueueTail(0), m_USBSticks(0),
-      m_bGPIOJoysticks(false)
-#if RASPPI >= 5
-      , m_bGPIOPaddles(false), m_PaddleParseState(0),
-      m_GpioPaddlesLastTicks(0), m_GpioPaddlesPacked(0)
+      m_bUSBReady(false),
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+      m_bUSBInternalReady(false),
 #endif
-      {
+      m_bGPIOJoysticks(false), m_bGPIOPaddles(false),
+      m_PaddleParseState(0), m_GpioPaddlesLastTicks(0), m_GpioPaddlesPacked(0) {
   s_pThis = this;
   for (unsigned i = 0; i < HOST_USB_STICKS; i++) {
     m_pUSBStick[i] = 0;
@@ -168,9 +288,7 @@ CKernel::CKernel(void)
     m_MouseButtons[i] = 0;
   }
   memset(m_pJoyPins, 0, sizeof m_pJoyPins);
-#if RASPPI >= 5
   memset(m_PaddleFrame, 0, sizeof m_PaddleFrame);
-#endif
 }
 
 CKernel::~CKernel(void) {}
@@ -215,23 +333,68 @@ bool CKernel::Initialize(void) {
 
   const char *logging = mOptions.Get("enable_logging", "off");
   if (strcmp(logging, "file") == 0) {
-    SetLogDestination(HOST_LOG_FILE);
+    if (SetLogDestination(HOST_LOG_FILE)) {
+      mLog.SetStartupSync(true);
+    }
   } else if (strcmp(logging, "uart") != 0) {
     SetLogDestination(HOST_LOG_OFF);
   }
   if (!mConsole.Initialize()) {
+    mLog.Flush();
     return false;
   }
   CGlueStdioInit(mConsole);
   mLog.Flush();
 
-  if (!mUSBHCI.Initialize()) {
-    return false;
-  }
-  for (unsigned i = 0; i < HOST_USB_STICKS; i++) {
-    if (f_mount(&mUSBFileSystem[i], kUSBVolume[i], 0) != FR_OK) {
-      mLogger.Write(FromKernel, LogError, "Cannot mount %s", kUSBVolume[i]);
+  if (mOptions.GetBool("usb", true)) {
+    mLogger.Write(FromKernel, LogNotice, "Initializing USB");
+    if (mUSBHCI.Initialize()) {
+      m_bUSBReady = true;
+    } else {
+      mLogger.Write(FromKernel, LogWarning,
+                    "USB initialization failed; continuing without primary USB");
     }
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+    const char *usb_otg = mOptions.Get("usb_otg", "auto");
+    bool enable_otg = false;
+    bool saw_dwc2 = false;
+    if (strcmp(usb_otg, "auto") == 0) {
+      enable_otg = ReadConfigTxtOtgMode(&saw_dwc2);
+      if (!enable_otg && saw_dwc2) {
+        mLogger.Write(FromKernel, LogWarning,
+                      "config.txt has dtoverlay=dwc2 (Linux-only); uncomment "
+                      "otg_mode=1 in config.txt for front USB / USB-C host");
+      }
+    } else {
+      enable_otg = mOptions.GetBool("usb_otg", false);
+    }
+    if (enable_otg) {
+      mLogger.Write(FromKernel, LogNotice,
+                    "Initializing internal USB-C xHCI (front USB / OTG)");
+      if (mUSBHCIInternal.Initialize()) {
+        m_bUSBInternalReady = true;
+        mLogger.Write(FromKernel, LogNotice,
+                      "Internal USB-C xHCI initialized");
+      } else {
+        mLogger.Write(FromKernel, LogWarning,
+                      "Internal USB-C xHCI initialization failed (ensure "
+                      "otg_mode=1 is set in config.txt); continuing");
+      }
+    }
+#endif
+    bool usb_any = m_bUSBReady;
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+    usb_any = usb_any || m_bUSBInternalReady;
+#endif
+    if (usb_any) {
+      for (unsigned i = 0; i < HOST_USB_STICKS; i++) {
+        if (f_mount(&mUSBFileSystem[i], kUSBVolume[i], 0) != FR_OK) {
+          mLogger.Write(FromKernel, LogError, "Cannot mount %s", kUSBVolume[i]);
+        }
+      }
+    }
+  } else {
+    mLogger.Write(FromKernel, LogNotice, "USB disabled (usb=0)");
   }
   mLog.Flush();
 
@@ -275,9 +438,7 @@ bool CKernel::Initialize(void) {
 
   if (mOptions.GetBool("gpio_joysticks", EMU_GPIO_DEFAULT)) {
     SetupGPIOJoysticks();
-#if RASPPI >= 5
     SetupGPIOPaddles();
-#endif
   }
 
   bool ok = mEmulatorCore.Initialize();
@@ -286,7 +447,16 @@ bool CKernel::Initialize(void) {
 }
 
 void CKernel::UpdateUSBPlugAndPlay(void) {
-  if (mUSBHCI.UpdatePlugAndPlay()) {
+  bool updated = false;
+  if (m_bUSBReady && mUSBHCI.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  if (m_bUSBInternalReady && mUSBHCIInternal.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#endif
+  if (updated) {
     SetupUSBKeyboards();
     SetupUSBGamePads();
     SetupUSBMice();
@@ -295,10 +465,17 @@ void CKernel::UpdateUSBPlugAndPlay(void) {
 }
 
 TShutdownMode CKernel::Run(void) {
-  SetupUSBKeyboards();
-  SetupUSBGamePads();
-  SetupUSBMice();
-  SetupUSBSticks();
+  bool usb_any = m_bUSBReady;
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  usb_any = usb_any || m_bUSBInternalReady;
+#endif
+  if (usb_any) {
+    SetupUSBKeyboards();
+    SetupUSBGamePads();
+    SetupUSBMice();
+    SetupUSBSticks();
+  }
+  mLog.SetStartupSync(false);
   mLog.Flush();
   mStarting = false;
 
@@ -328,9 +505,7 @@ TShutdownMode CKernel::Run(void) {
   bool stalled = false;
   for (;;) {
     UpdateUSBPlugAndPlay();
-#if RASPPI >= 5
     PollGPIOPaddles();
-#endif
 
     unsigned beat = s_Core1Beat;
     unsigned now = CTimer::GetClockTicks();
@@ -883,7 +1058,8 @@ int CKernel::GpioJoystick(int port) {
 }
 
 //
-// GPIO paddles (RP2040-Zero ADC bridge on UART3, GPIO8 TX / GPIO9 RX, 921600 baud)
+// GPIO paddles (RP2040-Zero ADC bridge on GPIO8 TX / GPIO9 RX, 921600 baud:
+// UART4 / device 4 on Raspberry Pi 4, UART3 / device 3 on Raspberry Pi 5)
 //
 // Binary frame format (6 bytes, 1000 Hz, identical to BM800Pad / BM2600Pad):
 //   [0xAA, 0x55, POT0, POT1, POT2, POT3]
@@ -891,17 +1067,31 @@ int CKernel::GpioJoystick(int port) {
 //     POT2, POT3 -> GPIO port 2 paddles A & B (0..228, or 0xFF when absent)
 //
 
-#if RASPPI >= 5
 void CKernel::SetupGPIOPaddles(void) {
+#if RASPPI <= 4
+  // Circle's PL011 driver asserts nClockRate / (16 * nBaudrate) >= 1.
+  // On Pi 4 the UART clock (clock ID 2) must be at least 14.75 MHz for
+  // 921600 baud (48 MHz with init_uart_clock=48000000 in config.txt).
+  static const u32 kClockIdUart = 2;
+  unsigned uartClock = CMachineInfo::Get()->GetClockRate(kClockIdUart);
+  if (uartClock < 921600u * 16u) {
+    mLogger.Write(FromKernel, LogWarning,
+                  "Skipping %s GPIO paddles: UART clock %u Hz too low for "
+                  "921600 baud (add init_uart_clock=48000000 to config.txt)",
+                  kPaddleUartName, uartClock);
+    return;
+  }
+#endif
   if (!mPaddleSerial.Initialize(921600)) {
     mLogger.Write(FromKernel, LogWarning,
-                  "Cannot initialize UART3 for GPIO paddles");
+                  "Cannot initialize %s for GPIO paddles", kPaddleUartName);
     return;
   }
   mPaddleSerial.SetOptions(0);
   m_bGPIOPaddles = true;
   mLogger.Write(FromKernel, LogNotice,
-                "GPIO paddles UART3 receiver enabled (GPIO8/9, 921600 baud)");
+                "GPIO paddles %s receiver enabled (GPIO8/9, 921600 baud)",
+                kPaddleUartName);
 }
 
 void CKernel::FeedGPIOPaddleBytes(const uint8_t *data, unsigned length) {
@@ -963,10 +1153,8 @@ void CKernel::PollGPIOPaddles(void) {
     __atomic_store_n(&m_GpioPaddlesPacked, 0, __ATOMIC_RELEASE);
   }
 }
-#endif
 
 int CKernel::GpioPaddle(int port, int paddle) {
-#if RASPPI >= 5
   if (!m_bGPIOPaddles || port < 0 || port > 1 || paddle < 0 || paddle > 1) {
     return -1;
   }
@@ -977,23 +1165,14 @@ int CKernel::GpioPaddle(int port, int paddle) {
   unsigned index = (unsigned)(port * 2 + paddle);
   uint8_t value = (uint8_t)((packed >> (8 * index)) & 0xff);
   return value == 0xFF ? -1 : (int)value;
-#else
-  (void)port;
-  (void)paddle;
-  return -1;
-#endif
 }
 
 int CKernel::GpioPaddlesOnline(void) {
-#if RASPPI >= 5
   if (!m_bGPIOPaddles) {
     return 0;
   }
   uint64_t packed = __atomic_load_n(&m_GpioPaddlesPacked, __ATOMIC_ACQUIRE);
   return (packed & (UINT64_C(1) << 32)) != 0 ? 1 : 0;
-#else
-  return 0;
-#endif
 }
 
 //

@@ -1,10 +1,10 @@
 //
-// bootmenu.cpp - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 5.
+// bootmenu.cpp - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 4.
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
 // Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad),
 // and FinalBurn Neo Full + Paddles (FBNeoFullPad) on a single FAT32 SD card
-// using Raspberry Pi 5 native hardware tryboot (mailbox tag 0x00038064 +
+// using Raspberry Pi 4 native hardware tryboot (mailbox tag 0x00038064 +
 // SD:/tryboot.txt + CBcmWatchdog::Restart(0)).
 //
 // This program is free software: you can redistribute it and/or modify
@@ -25,18 +25,121 @@
 
 #include "../gamepad_profiles.h"
 #include "../host.h"
+#if RASPPI >= 5
 #include "../pi45/board.h"
+#endif
 #include "../usb_hid_keys.h"
 
 #include <circle/bcmpropertytags.h>
 #include <circle/bcmwatchdog.h>
 #include <circle/machineinfo.h>
+#include <circle/memory.h>
 #include <circle/startup.h>
 #include <circle/synchronize.h>
 #include <stdio.h>
 #include <string.h>
 
 static const char FromMenu[] = "bootmenu";
+
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+static char AsciiLower(char c) {
+  return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+static bool AsciiEqI(const char *a, const char *b) {
+  while (*a != '\0' && *b != '\0') {
+    if (AsciiLower(*a++) != AsciiLower(*b++)) {
+      return false;
+    }
+  }
+  return *a == *b;
+}
+
+static bool AsciiStartsWithI(const char *s, const char *prefix) {
+  while (*prefix != '\0') {
+    if (AsciiLower(*s++) != AsciiLower(*prefix++)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static char *TrimSpaces(char *s) {
+  while (*s == ' ' || *s == '\t') {
+    s++;
+  }
+  char *end = s + strlen(s);
+  while (end > s && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' ||
+                     end[-1] == '\n')) {
+    *--end = '\0';
+  }
+  return s;
+}
+
+// Inspects SD:/config.txt for an active otg_mode=1 setting that routes the
+// Pi 4 USB-C OTG port to the BCM2711 internal xHCI controller (used by the
+// GeeekPi DeskPi Lite case's 2 front USB 2.0 ports).
+static bool ReadConfigTxtOtgMode(bool *saw_dwc2) {
+  *saw_dwc2 = false;
+  FIL file;
+  if (f_open(&file, "SD:/config.txt", FA_READ) != FR_OK) {
+    return false;
+  }
+
+  bool is_pi400 = CMachineInfo::Get()->GetMachineModel() == MachineModel400;
+  bool section_applies = true;
+  bool otg_mode = false;
+  char line[160];
+  while (f_gets(line, sizeof line, &file) != 0) {
+    size_t len = strlen(line);
+    if (len == sizeof line - 1 && line[len - 1] != '\n') {
+      char discard[64];
+      while (f_gets(discard, sizeof discard, &file) != 0) {
+        size_t dlen = strlen(discard);
+        if (dlen > 0 && discard[dlen - 1] == '\n') {
+          break;
+        }
+      }
+    }
+
+    char *hash = strchr(line, '#');
+    if (hash != 0) {
+      *hash = '\0';
+    }
+    char *p = TrimSpaces(line);
+    if (*p == '\0') {
+      continue;
+    }
+    if (*p == '[') {
+      char *close = strchr(p, ']');
+      if (close != 0) {
+        *close = '\0';
+        char *sec = TrimSpaces(p + 1);
+        section_applies = AsciiEqI(sec, "all") || AsciiEqI(sec, "pi4") ||
+                          (is_pi400 && AsciiEqI(sec, "pi400"));
+      }
+      continue;
+    }
+    if (!section_applies) {
+      continue;
+    }
+    char *eq = strchr(p, '=');
+    if (eq == 0) {
+      continue;
+    }
+    *eq++ = '\0';
+    char *key = TrimSpaces(p);
+    char *val = TrimSpaces(eq);
+    if (AsciiEqI(key, "otg_mode")) {
+      otg_mode = strcmp(val, "1") == 0;
+    } else if (AsciiEqI(key, "dtoverlay") && AsciiStartsWithI(val, "dwc2")) {
+      *saw_dwc2 = true;
+    }
+  }
+  f_close(&file);
+  return otg_mode;
+}
+#endif
 
 // Raspberry Pi firmware mailbox tags
 static const u32 TagNotifyReboot   = 0x00030048;
@@ -151,13 +254,21 @@ static uint16_t ToRgb565(uint32_t argb) {
 }
 
 CBootMenuKernel::CBootMenuKernel(void)
-    :
-#if RASPPI >= 5
-      mSerial(0, FALSE, 0),
-#endif
+    : mSerial(0, FALSE, 0),
       mTimer(&mInterrupt), mLogger(mKernelOptions.GetLogLevel(), &mTimer),
       mGPIOManager(&mInterrupt), mEMMC(&mInterrupt, &mTimer, &mActLED),
-      mUSBHCI(&mInterrupt, &mTimer, TRUE), m_pFB(0), m_nFBWidth(0),
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+      mUSBSharedMem(
+          CMemorySystem::GetCoherentPage(COHERENT_SLOT_XHCI_START),
+          CMemorySystem::GetCoherentPage(COHERENT_SLOT_XHCI_END) + PAGE_SIZE - 1),
+      mUSBHCI(&mInterrupt, &mTimer, TRUE, 0, &mUSBSharedMem),
+      mUSBHCIInternal(&mInterrupt, &mTimer, TRUE, 1, &mUSBSharedMem),
+      m_bUSBReady(false), m_bUSBInternalReady(false),
+#else
+      mUSBHCI(&mInterrupt, &mTimer, TRUE),
+      m_bUSBReady(false),
+#endif
+      m_pFB(0), m_nFBWidth(0),
       m_nFBHeight(0), m_nFBPitch(0), m_nFBDepth(32), m_pCanvas(0), m_pLineBuf(0),
       m_bC64RomsReady(false), m_nSelected(0), m_bPowerOffRequested(false), m_KeyHead(0),
       m_KeyTail(0), m_PrevPadBits(0), m_bGPIO(false), m_PrevGpioBits(0) {
@@ -247,7 +358,39 @@ bool CBootMenuKernel::Initialize(void) {
     mLogger.Write(FromMenu, LogError, "Cannot mount SD card");
     return false;
   }
-  if (!mUSBHCI.Initialize()) return false;
+  if (mOptions.GetBool("usb", true)) {
+    if (mUSBHCI.Initialize()) {
+      m_bUSBReady = true;
+    } else {
+      mLogger.Write(FromMenu, LogWarning,
+                    "Primary USB initialization failed; continuing");
+    }
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+    const char *usb_otg = mOptions.Get("usb_otg", "auto");
+    bool enable_otg = false;
+    bool saw_dwc2 = false;
+    if (strcmp(usb_otg, "auto") == 0) {
+      enable_otg = ReadConfigTxtOtgMode(&saw_dwc2);
+      if (!enable_otg && saw_dwc2) {
+        mLogger.Write(FromMenu, LogWarning,
+                      "config.txt has dtoverlay=dwc2 (Linux-only); set "
+                      "otg_mode=1 in config.txt for front USB / USB-C host");
+      }
+    } else {
+      enable_otg = mOptions.GetBool("usb_otg", false);
+    }
+    if (enable_otg) {
+      if (mUSBHCIInternal.Initialize()) {
+        m_bUSBInternalReady = true;
+        mLogger.Write(FromMenu, LogNotice,
+                      "Internal USB-C xHCI initialized (front USB / OTG)");
+      } else {
+        mLogger.Write(FromMenu, LogWarning,
+                      "Internal USB-C xHCI initialization failed; continuing");
+      }
+    }
+#endif
+  }
   if (!InitDisplay()) {
     mLogger.Write(FromMenu, LogError, "Cannot initialize framebuffer");
     return false;
@@ -468,7 +611,7 @@ bool CBootMenuKernel::SaveSettings(void) {
 bool CBootMenuKernel::LaunchTarget(enum bm_boot_target target, char *err_buf, size_t err_size) {
   const char *kernel = bm_bootmenu_kernel_file(target, RASPPI);
   if (!kernel) {
-    snprintf(err_buf, err_size, "%s requires Raspberry Pi 5!", bm_bootmenu_target_name(target));
+    snprintf(err_buf, err_size, "%s requires Raspberry Pi 4!", bm_bootmenu_target_name(target));
     return false;
   }
   char path[64];
@@ -746,7 +889,16 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
 //
 
 void CBootMenuKernel::UpdateUSB(void) {
-  if (mUSBHCI.UpdatePlugAndPlay()) {
+  bool updated = false;
+  if (m_bUSBReady && mUSBHCI.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  if (m_bUSBInternalReady && mUSBHCIInternal.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#endif
+  if (updated) {
     SetupKeyboards();
     SetupGamePads();
   }
@@ -969,8 +1121,14 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
 //
 
 TBootMenuShutdown CBootMenuKernel::Run(void) {
-  SetupKeyboards();
-  SetupGamePads();
+  bool usb_any = m_bUSBReady;
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  usb_any = usb_any || m_bUSBInternalReady;
+#endif
+  if (usb_any) {
+    SetupKeyboards();
+    SetupGamePads();
+  }
 
   static const int kTimeouts[4] = {0, 3, 5, 10};
   double start_time = (double)CTimer::GetClockTicks64() / CLOCKHZ;

@@ -52,6 +52,9 @@
 #include <circle/usb/usbgamepad.h>
 #include <circle/usb/usbhcidevice.h>
 #include <circle/usb/usbkeyboard.h>
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+#include <circle/usb/xhcisharedmemallocator.h>
+#endif
 #include <fatfs/ff.h>
 
 #include "av/sound.h"
@@ -147,11 +150,9 @@ private:
   void SetupUSBMice(void);
   void SetupUSBSticks(void);
   void SetupGPIOJoysticks(void);
-#if RASPPI >= 5
   void SetupGPIOPaddles(void);
   void PollGPIOPaddles(void);
   void FeedGPIOPaddleBytes(const uint8_t *data, unsigned length);
-#endif
   void PushKeyEvent(int usage, int pressed);
   void UpdateMergedKeys(void);
 
@@ -165,11 +166,10 @@ private:
   CExceptionHandler mExceptionHandler;
   CInterruptSystem mInterrupt;
   CSerialDevice mSerial;
-#if RASPPI >= 5
-  // UART3 (GPIO 8 TX / GPIO 9 RX, Circle device 3) for 921,600 baud binary
-  // 4-paddle frames from the Waveshare RP2040-Zero ADC bridge.
+  // UART4 on Pi 4 (Circle device 4) / UART3 on Pi 5 (Circle device 3),
+  // both on GPIO 8 TX / GPIO 9 RX, for 921,600 baud binary 4-paddle frames
+  // from the Waveshare RP2040-Zero ADC bridge.
   CSerialDevice mPaddleSerial;
-#endif
   CLogDevice mLog;
   CTimer mTimer;
   CLogger mLogger;
@@ -179,7 +179,13 @@ private:
   CEMMCDevice mEMMC;
   FATFS mFileSystem;
   FATFS mUSBFileSystem[HOST_USB_STICKS];
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  CXHCISharedMemAllocator mUSBSharedMem;
   CUSBHCIDevice mUSBHCI;
+  CXHCIDevice mUSBHCIInternal;
+#else
+  CUSBHCIDevice mUSBHCI;
+#endif
   CConsole mConsole;
   CEmulatorCore mEmulatorCore;
 
@@ -234,12 +240,16 @@ private:
   volatile unsigned m_USBStick[HOST_USB_STICKS];
   unsigned m_USBSticks;
 
+  bool m_bUSBReady;
+#if RASPPI == 4 && !defined(USE_XHCI_INTERNAL)
+  bool m_bUSBInternalReady;
+#endif
+
   // 2-button Atari 7800 ProLine GPIO joysticks (Up, Down, Left, Right, Fire1, Fire2)
   bool m_bGPIOJoysticks;
   CGPIOPin *m_pJoyPins[2][6];
 
-#if RASPPI >= 5
-  // RP2040-Zero UART3 4-paddle bridge state (identical protocol to BM800Pad/BM2600Pad).
+  // RP2040-Zero UART4 (Pi 4) / UART3 (Pi 5) 4-paddle bridge state (identical protocol to BM800Pad/BM2600Pad).
   bool m_bGPIOPaddles;
   unsigned m_PaddleParseState;
   uint8_t m_PaddleFrame[4];
@@ -247,7 +257,6 @@ private:
   // Atomic snapshot written on core 0 and read on core 1:
   // bit 32 = valid packet received, bytes 0..3 = POT0..POT3 (0..228 or 0xFF).
   uint64_t m_GpioPaddlesPacked;
-#endif
 
   CSpinLock m_Lock;
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# check_release_files.sh - verifies staged RPIMultiEmu 6-system Pi 5 SD card files.
+# check_release_files.sh - verifies staged RPIMultiEmu 6-system Pi 4 SD card files.
 #
 #   ./check_release_files.sh [RELEASE_DIRECTORY]
 #
@@ -19,17 +19,19 @@ then
 fi
 
 REQUIRED=(
-    "bootmenu-rpi5.img"
-    "bm7800-rpi5.img"
-    "bm800pad-rpi5.img"
-    "bmc64-rpi5.img"
-    "bmcoleco-rpi5.img"
-    "bm2600pad-rpi5.img"
-    "fbneofullpad-rpi5.img"
-    "bcm2712-rpi-5-b.dtb"
-    "bcm2712d0-rpi-5-b.dtb"
-    "bcm2712-rpi-500.dtb"
-    "overlays/bcm2712d0.dtbo"
+    "bootmenu-rpi4.img"
+    "bm7800-rpi4.img"
+    "bm800pad-rpi4.img"
+    "bmc64-rpi4.img"
+    "bmcoleco-rpi4.img"
+    "bm2600pad-rpi4.img"
+    "fbneofullpad-rpi4.img"
+    "armstub8-rpi4.bin"
+    "start4.elf"
+    "fixup4.dat"
+    "bcm2711-rpi-4-b.dtb"
+    "bcm2711-rpi-400.dtb"
+    "LICENCE.broadcom"
     "COPYING.linux"
     "config.txt"
     "cmdline.txt"
@@ -114,11 +116,11 @@ check_kernel_version() {
     fi
 }
 
-check_kernel_version "bootmenu-rpi5.img"     "RPIMultiEmu Boot Menu ${semver} (${gitrev})"
-check_kernel_version "bm7800-rpi5.img"       "BM7800 ${semver} (${gitrev},"
-check_kernel_version "bmcoleco-rpi5.img"     "BMColeco ${semver} (${gitrev},"
-check_kernel_version "bm2600pad-rpi5.img"    "BM2600Pad ${semver} (${gitrev},"
-check_kernel_version "fbneofullpad-rpi5.img" "FBNeoFullPad ${semver} (${gitrev},"
+check_kernel_version "bootmenu-rpi4.img"     "RPIMultiEmu Boot Menu ${semver} (${gitrev})"
+check_kernel_version "bm7800-rpi4.img"       "BM7800 ${semver} (${gitrev},"
+check_kernel_version "bmcoleco-rpi4.img"     "BMColeco ${semver} (${gitrev},"
+check_kernel_version "bm2600pad-rpi4.img"    "BM2600Pad ${semver} (${gitrev},"
+check_kernel_version "fbneofullpad-rpi4.img" "FBNeoFullPad ${semver} (${gitrev},"
 
 if [ "$problems" -ne 0 ]
 then

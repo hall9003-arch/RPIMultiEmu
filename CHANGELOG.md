@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Unreleased (rpi4 branch)
+- Dedicated **Raspberry Pi 4 (`rpi4`)** branch of the 6-system **RPIMultiEmu** suite (`bootmenu-rpi4.img`, `bm7800-rpi4.img`, `bm800pad-rpi4.img`, `bmc64-rpi4.img`, `bmcoleco-rpi4.img`, `bm2600pad-rpi4.img`, `fbneofullpad-rpi4.img`, plus `armstub8-rpi4.bin` and Pi 4 firmware).
+- Added **GeeekPi DeskPi Lite (`DP-0009`) 2 front USB 2.0 port** support using the exact same dual-xHCI architecture as `BM800Pad` (`bm800rpi4`): `src/patches/circle_pi4_dual_xhci_patch.diff`, simultaneous external PCIe/VL805 xHCI + internal BCM2711 USB-C xHCI initialization with hot-plug in both the Boot Menu and all in-repo emulators, `otg_mode=1` enabled by default in `config.txt` and `tryboot.txt`, and `BM800Pad` built from `main` (`bm800rpi4`).
+- Enabled Raspberry Pi 4 **UART4** (GPIO 8/9, `init_uart_clock=48000000`) RP2040-Zero 4-paddle bridge support with UART clock guard and immediate startup log flushing across `BM2600Pad` and `FBNeoFullPad`.
+
+## Unreleased (main / Pi 5)
 - Removed the standalone Pi 4 / Pi 5 `BM7800` build (`bm7800-sdcard-pi4-pi5`, Pi 4 firmware/build matrix, `docs/PI4.md`, and `build_multiboot_sdcard.sh`) so the 6-system Raspberry Pi 5 **RPIMultiEmu** suite (`./build_sdcard.sh`, `build/sdcard/`, `rpimultiemu-pi5`) is the sole main build (keeping `BM7800` as System 1 inside RPIMultiEmu).
 - Replaced `BMFBNeo` and `BMFBNeoFull` with **FBNeoFullPad** (`fbneofullpad-rpi5.img`, `cmdline-fbneofullpad.txt`, `SD:/fbneofullpad.cfg`, `/fbneofullpad/{bios,roms,states,saves,configs}`) as the 6th Boot Menu system, integrating the full `libretro/FBNeo` `Makefile.all` driver set with native Raspberry Pi 5 Dual DE-9 GPIO joysticks, RP2040-Zero UART3 4-player paddles, hot-plug joystick/paddle auto-detection, dynamic FBNeo `Mouse (ball only)` / `Classic` port switching, full 4-player USB gamepads with dual analog sticks, Live Controller & 4-Paddle Test OSD, per-game configuration overrides (`/fbneofullpad/configs/<romname>.cfg`, pre-seeded with `warlords.cfg`), and PC `fbneofullpad_test` unit tests.
 - Replaced `BM2600` with **BM2600Pad** (`bm2600pad-rpi5.img`, `cmdline-bm2600pad.txt`, `SD:/bm2600pad.cfg`), adding native Raspberry Pi 5 RP2040-Zero UART3 (`GPIO 8/9`, 921,600 baud) 4-paddle support, per-port GPIO joystick/paddle auto-detection (`joy1_mode=auto`, `joy2_mode=auto`), direct Stella `Paddles::setDirectResistance()` integration, configurable paddle sweep ranges, a Live Controller & Paddle Test OSD screen, and PC `bm2600pad_test` unit tests.

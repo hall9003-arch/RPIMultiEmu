@@ -850,7 +850,11 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		         bm2600_cart_port_type(0), bm2600_cart_port_type(1));
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 134, buf, BM26_COL_ACCENT, -1, 37);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 148, "DE-9 J1/J2: Auto switches Joy/Paddles", BM26_COL_MUTED, -1, 37);
+#if defined(RASPPI) && RASPPI == 4
+		draw_str(fb, pitch, vx, vy, vw, vh, 12, 160, "RP2040-Zero UART4 (GPIO 9, 921600)", BM26_COL_MUTED, -1, 37);
+#else
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 160, "RP2040-Zero UART3 (GPIO 9, 921600)", BM26_COL_MUTED, -1, 37);
+#endif
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 172, "Pad: Start=Reset Sel=Select Sel+St=OSD", BM26_COL_MUTED, -1, 37);
 		render_footer(fb, pitch, vx, vy, vw, vh, "Left/Right: Change  *Needs Reboot");
 		return;
@@ -912,7 +916,11 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 			bridge_str = "Online (Paddles)";
 		else if (host_gpio_paddles_online())
 			bridge_str = "Online (No Paddles)";
+#if defined(RASPPI) && RASPPI == 4
+		snprintf(buf, sizeof(buf), "UART4 Bridge: %s", bridge_str);
+#else
 		snprintf(buf, sizeof(buf), "UART3 Bridge: %s", bridge_str);
+#endif
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 198, buf, BM26_COL_TEXT, -1, 37);
 
 		render_footer(fb, pitch, vx, vy, vw, vh, "Esc / Bksp / Pad B: Back");
@@ -937,7 +945,11 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 	}
 
 	if (cur_page == PAGE_VIDEO) {
+#if defined(RASPPI) && RASPPI == 4
+		render_header(fb, pitch, vx, vy, vw, vh, "VIDEO & DISPLAY (PI 4)");
+#else
 		render_header(fb, pitch, vx, vy, vw, vh, "VIDEO & DISPLAY (PI 5)");
+#endif
 		int y = 38;
 		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "CRT Shader*", option_bool("crt_shader", 0) ? "On" : "Off");
 		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Smooth Scaling*", option_bool("smooth", 0) ? "On" : "Off");
@@ -976,7 +988,7 @@ void bm2600_osd_render(uint8_t *fb, int pitch, int vx, int vy, int vw, int vh)
 		int y = 38;
 		render_row(fb, pitch, vx, vy, vw, vh, y +  0, sel_index == 0, "Logging", log_names[dst]);
 		render_row(fb, pitch, vx, vy, vw, vh, y + 16, sel_index == 1, "Reboot (Boot Menu)", "");
-		render_row(fb, pitch, vx, vy, vw, vh, y + 32, sel_index == 2, "Shut Down Raspberry Pi 5", "");
+		render_row(fb, pitch, vx, vy, vw, vh, y + 32, sel_index == 2, "Shut Down Raspberry Pi", "");
 
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 118, "BM2600Pad v" BM2600PAD_VERSION " (" BM2600PAD_GIT ")", BM26_COL_ACCENT, -1, 37);
 		draw_str(fb, pitch, vx, vy, vw, vh, 12, 132, "Atari 2600 VCS (Stella Core, GPL-2)", BM26_COL_MUTED, -1, 37);

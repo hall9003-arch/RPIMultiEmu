@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# build_bm800pad.sh - clones (or updates) hall9003-arch/BM800Pad (experiment branch)
-# into third_party/bm800pad/, builds its Raspberry Pi 5 kernel and SD card
-# assets from source, and stages them in build/bm800pad/.
+# build_bm800pad.sh - clones (or updates) hall9003-arch/BM800Pad (main branch)
+# into third_party/bm800pad/, builds its Raspberry Pi 4 (bm800rpi4) kernel and
+# SD card assets (including GeeekPi DeskPi Lite front USB support) from source,
+# and stages them in build/bm800pad/.
 #
 # Usage:
 #   ./build_bm800pad.sh [--branch BRANCH] [--out DIR] [--skip-patches] [--skip-update]
@@ -12,7 +13,7 @@ set -euo pipefail
 
 SRC_DIR=$(cd "$(dirname "$0")" && pwd)
 BM800PAD_REPO="${BM800PAD_REPO:-https://github.com/hall9003-arch/BM800Pad.git}"
-BM800PAD_BRANCH="${BM800PAD_BRANCH:-experiment}"
+BM800PAD_BRANCH="${BM800PAD_BRANCH:-main}"
 BM800PAD_SRC="$SRC_DIR/third_party/bm800pad"
 OUT_DIR="$SRC_DIR/build/bm800pad"
 SKIP_PATCHES=0
@@ -59,18 +60,18 @@ then
 fi
 
 echo "=============================================================="
-echo "BUILDING BM800Pad for Raspberry Pi 5 (branch: $BM800PAD_BRANCH)"
+echo "BUILDING BM800Pad for Raspberry Pi 4 (bm800rpi4, branch: $BM800PAD_BRANCH)"
 echo "=============================================================="
-(cd "$BM800PAD_SRC" && ./build_sdcard.sh "${BUILD_ARGS[@]}")
+(cd "$BM800PAD_SRC" && ./build_sdcard.sh bm800rpi4 "${BUILD_ARGS[@]}")
 
-if [ ! -s "$BM800PAD_SRC/build/sdcard/kernel_2712.img" ]
+if [ ! -s "$BM800PAD_SRC/build/bm800rpi4/kernel8-rpi4.img" ]
 then
-    echo "BM800Pad build did not produce build/sdcard/kernel_2712.img" >&2
+    echo "BM800Pad build did not produce build/bm800rpi4/kernel8-rpi4.img" >&2
     exit 1
 fi
 
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
-cp -r "$BM800PAD_SRC/build/sdcard/." "$OUT_DIR/"
+cp -r "$BM800PAD_SRC/build/bm800rpi4/." "$OUT_DIR/"
 
-echo "Staged BM800Pad Raspberry Pi 5 files in $OUT_DIR"
+echo "Staged BM800Pad Raspberry Pi 4 files in $OUT_DIR"

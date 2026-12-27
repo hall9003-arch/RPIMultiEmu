@@ -18,8 +18,8 @@ Host Engine & Boot Menu
   GNU GPL v2.0 or later (Linux-V3D.txt, GPL-2.0.txt)
 - Mesa V3D driver references (Broadcom / Raspberry Pi / Intel / Rob Clark):
   MIT License (Mesa-MIT.txt)
-- Raspberry Pi 5 device trees and overlays:
-  See /COPYING.linux
+- Raspberry Pi 4 GPU firmware and device trees:
+  See /LICENCE.broadcom and /COPYING.linux
 
 Emulator Cores
 --------------

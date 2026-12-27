@@ -2,7 +2,7 @@
  * bootmenu_config.h - tryboot.txt generator and bootmenu.cfg persistence.
  *
  * RPIMultiEmu Boot Menu (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + FBNeoFullPad)
- * for Raspberry Pi 5
+ * for Raspberry Pi 4
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -51,11 +51,11 @@ void bm_bootmenu_parse_cfg(const char *text, struct bm_bootmenu_settings *s);
 /* Formats bootmenu.cfg text into OUT. Returns bytes written (excluding NUL). */
 int bm_bootmenu_format_cfg(const struct bm_bootmenu_settings *s, char *out, size_t out_size);
 
-/* Formats a complete Raspberry Pi 5 tryboot.txt for TARGET into OUT.
+/* Formats a complete Raspberry Pi 4 tryboot.txt for TARGET into OUT.
  * Returns bytes written (excluding NUL), or -1 on error. */
 int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out_size);
 
-/* Returns the expected kernel filename on SD:/ for TARGET and RASPI (5),
+/* Returns the expected kernel filename on SD:/ for TARGET and RASPI (4),
  * or NULL if TARGET is not supported on RASPI. */
 const char *bm_bootmenu_kernel_file(enum bm_boot_target target, int raspi);
 

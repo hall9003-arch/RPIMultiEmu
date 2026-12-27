@@ -1,9 +1,9 @@
 #
 # Makefile.bootmenu - builds the RPIMultiEmu bare-metal Multi-Boot Menu kernel
-# (bootmenu-rpi5.img for Raspberry Pi 5).
+# (bootmenu-rpi4.img for Raspberry Pi 4).
 #
 # Run after circle-stdlib has been built by ./make_all.sh:
-#   make -f Makefile.bootmenu TARGET=bootmenu-rpi5
+#   make -f Makefile.bootmenu TARGET=bootmenu-rpi4
 #
 
 ROOT := $(CURDIR)
@@ -15,18 +15,17 @@ endif
 include third_party/circle-stdlib/Config.mk
 include $(CIRCLEHOME)/Config.mk
 
-ifneq ($(RASPPI),5)
-$(error RPIMultiEmu Boot Menu supports Raspberry Pi 5 only (RASPPI=$(RASPPI)))
+ifneq ($(RASPPI),4)
+$(error RPIMultiEmu Boot Menu (rpi4 branch) supports Raspberry Pi 4 only (RASPPI=$(RASPPI)))
 endif
 
 RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
 RPIMULTIEMU_GIT ?= $(shell sh tools/version.sh --git)
 
-TARGET ?= bootmenu-rpi5
+TARGET ?= bootmenu-rpi4
 
 OBJS = src/bootmenu/main.o src/bootmenu/bootmenu.o src/bootmenu/bootmenu_config.o \
-       src/options.o src/gamepad_profiles.o \
-       src/pi45/board.o src/pi45/fan.o
+       src/options.o src/gamepad_profiles.o
 
 include $(CIRCLEHOME)/Rules.mk
 
@@ -49,6 +48,6 @@ LIBS := $(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 	$(CIRCLEHOME)/lib/libcircle.a
 
 EXTRACLEAN += $(OBJS) src/bootmenu/*.o src/bootmenu/*.d \
-              bootmenu-rpi5.*
+              bootmenu-rpi4.*
 
 -include $(DEPS)

@@ -945,7 +945,11 @@ void fbneofullpad_osd_render(uint16_t *fb, int pitch_pixels)
 	else if (cur_page == PAGE_CONTROLLERS) title = "CONTROLLERS & GPIO PADDLES";
 	else if (cur_page == PAGE_CTRL_TEST)   title = "LIVE CONTROLLER & 4-PADDLE TEST";
 	else if (cur_page == PAGE_ARCADE)      title = "FBNEO CORE OPTIONS";
+#if defined(RASPPI) && RASPPI == 4
+	else if (cur_page == PAGE_VIDEO)       title = "VIDEO & CRT (PI 4)";
+#else
 	else if (cur_page == PAGE_VIDEO)       title = "VIDEO & CRT (PI 5)";
+#endif
 	else if (cur_page == PAGE_AUDIO)       title = "AUDIO SETTINGS";
 	else if (cur_page == PAGE_SYSTEM)      title = "SYSTEM & ABOUT";
 
@@ -1062,8 +1066,13 @@ void fbneofullpad_osd_render(uint16_t *fb, int pitch_pixels)
 			draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 176,
 			          "DE-9 J1/J2: Auto switches Joy/Paddles", COL_DIM, 36);
 		}
+#if defined(RASPPI) && RASPPI == 4
+		draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 189,
+		          "RP2040-Zero UART4 (GPIO 9, 921600)", COL_DIM, 36);
+#else
 		draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 189,
 		          "RP2040-Zero UART3 (GPIO 9, 921600)", COL_DIM, 36);
+#endif
 		hint = "Left/Right:Change  *Needs Reboot";
 	} else if (cur_page == PAGE_CTRL_TEST) {
 		for (int port = 0; port < 2; port++) {
@@ -1118,7 +1127,11 @@ void fbneofullpad_osd_render(uint16_t *fb, int pitch_pixels)
 			bridge = "Paddles Detected";
 		else if (host_gpio_paddles_online())
 			bridge = "RP2040 Online (No Paddles)";
+#if defined(RASPPI) && RASPPI == 4
+		snprintf(buf, sizeof(buf), "UART4: %s", bridge);
+#else
 		snprintf(buf, sizeof(buf), "UART3: %s", bridge);
+#endif
 		draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 184, buf, COL_OK, 36);
 
 		snprintf(buf, sizeof(buf), "Swap:%s  Route:%s",
@@ -1187,7 +1200,7 @@ void fbneofullpad_osd_render(uint16_t *fb, int pitch_pixels)
 		draw_menu_row(fb, pitch_pixels, y +  0, "Logging",                  log_names[dst], cur_sel == 0);
 		draw_menu_row(fb, pitch_pixels, y + 14, "Save Global Settings",     "", cur_sel == 1);
 		draw_menu_row(fb, pitch_pixels, y + 28, "Reboot to Boot Menu",      "", cur_sel == 2);
-		draw_menu_row(fb, pitch_pixels, y + 42, "Shut Down Raspberry Pi 5", "", cur_sel == 3);
+		draw_menu_row(fb, pitch_pixels, y + 42, "Shut Down Raspberry Pi",   "", cur_sel == 3);
 		draw_menu_row(fb, pitch_pixels, y + 56, "Back",                     "", cur_sel == 4);
 
 		draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 130,
