@@ -28,11 +28,12 @@ then
 fi
 if [ "$KEEP_SDCARD" -eq 1 ]
 then
-    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name bootmenu ! -name bm800pad ! -name coleco-kernels ! -name a2600-kernels ! -name fbneofullpad-kernels -exec rm -rf {} + 2>/dev/null
+    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name kernels ! -name bm800pad -exec rm -rf {} + 2>/dev/null
 else
     rm -rf build
 fi
 rm -f kernel*.img kernel*.elf kernel*.lst kernel*.map \
+      bm7800-*.img bm7800-*.elf bm7800-*.lst bm7800-*.map \
       bootmenu-*.img bootmenu-*.elf bootmenu-*.lst bootmenu-*.map \
       bmcoleco-*.img bmcoleco-*.elf bmcoleco-*.lst bmcoleco-*.map \
       bm2600-*.img bm2600-*.elf bm2600-*.lst bm2600-*.map \

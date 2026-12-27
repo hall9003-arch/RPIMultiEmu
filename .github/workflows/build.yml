@@ -1,4 +1,4 @@
-name: Build RPIMultiEmu (Pi 5 Multi-Boot & Standalone BM7800)
+name: Build RPIMultiEmu (Pi 5)
 
 on:
   push:
@@ -23,10 +23,6 @@ jobs:
   build:
     needs: tests
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        board: [pi4, pi5]
     steps:
       - uses: actions/checkout@v4
 
@@ -42,59 +38,22 @@ jobs:
           key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
 
       - name: Cache FinalBurn Neo source snapshot
-        if: matrix.board == 'pi5'
         uses: actions/cache@v4
         with:
           path: ~/.cache/rpimultiemu/fbneo
           key: fbneo-9ca62cec02
 
       - name: Ensure scripts are executable
-        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh build_multiboot_sdcard.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
+        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
 
-      - name: Build ${{ matrix.board }}
-        run: ./build_sdcard.sh ${{ matrix.board }} --skip-tests
+      - name: Build RPIMultiEmu Pi 5 kernels
+        run: ./build_sdcard.sh --kernels-only --skip-tests
 
-      - name: Upload ${{ matrix.board }} BM7800 SD card files
+      - name: Upload Pi 5 kernels
         uses: actions/upload-artifact@v4
         with:
-          name: sdcard-${{ matrix.board }}
-          path: build/sdcard/
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload Pi 5 Boot Menu kernel
-        if: matrix.board == 'pi5'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bootmenu-pi5
-          path: build/bootmenu/
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload Pi 5 BMColeco kernel
-        if: matrix.board == 'pi5'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coleco-pi5
-          path: build/coleco-kernels/
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload Pi 5 BM2600Pad kernel
-        if: matrix.board == 'pi5'
-        uses: actions/upload-artifact@v4
-        with:
-          name: a2600-pi5
-          path: build/a2600-kernels/
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload Pi 5 FBNeoFullPad kernel
-        if: matrix.board == 'pi5'
-        uses: actions/upload-artifact@v4
-        with:
-          name: fbneofullpad-pi5
-          path: build/fbneofullpad-kernels/
+          name: kernels-pi5
+          path: build/kernels/
           if-no-files-found: error
           retention-days: 1
 
@@ -134,18 +93,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Merge Pi 4 and Pi 5 BM7800 SD card files
+      - name: Download Pi 5 kernels
         uses: actions/download-artifact@v4
         with:
-          pattern: sdcard-*
-          path: build/sdcard
-          merge-multiple: true
-
-      - name: Download Pi 5 Boot Menu kernel
-        uses: actions/download-artifact@v4
-        with:
-          name: bootmenu-pi5
-          path: build/bootmenu
+          name: kernels-pi5
+          path: build/kernels
 
       - name: Download Pi 5 BM800Pad files
         uses: actions/download-artifact@v4
@@ -153,44 +105,16 @@ jobs:
           name: bm800pad-pi5
           path: build/bm800pad
 
-      - name: Download Pi 5 BMColeco kernel
-        uses: actions/download-artifact@v4
-        with:
-          name: coleco-pi5
-          path: build/coleco-kernels
-
-      - name: Download Pi 5 BM2600Pad kernel
-        uses: actions/download-artifact@v4
-        with:
-          name: a2600-pi5
-          path: build/a2600-kernels
-
-      - name: Download Pi 5 FBNeoFullPad kernel
-        uses: actions/download-artifact@v4
-        with:
-          name: fbneofullpad-pi5
-          path: build/fbneofullpad-kernels
-
-      - name: Verify standalone BM7800 SD card package (Pi 4 & Pi 5)
-        run: |
-          chmod +x check_release_files.sh build_multiboot_sdcard.sh tools/version.sh
-          ./check_release_files.sh --release build/sdcard
-
-      - name: Upload standalone BM7800 SD card image
-        uses: actions/upload-artifact@v4
-        with:
-          name: bm7800-sdcard-pi4-pi5
-          path: build/sdcard/
-          if-no-files-found: error
-
-      - name: Assemble RPIMultiEmu 6-system Pi 5 multi-boot SD card (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + FBNeoFullPad)
+      - name: Assemble and verify RPIMultiEmu 6-system Pi 5 SD card
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./build_multiboot_sdcard.sh --from-staged build/sdcard --bootmenu-dir build/bootmenu --bm800pad-dir build/bm800pad --coleco-dir build/coleco-kernels --a2600-dir build/a2600-kernels --fbneofullpad-dir build/fbneofullpad-kernels --out build/sdcard-multiboot
+        run: |
+          chmod +x build_sdcard.sh check_release_files.sh tools/version.sh
+          ./build_sdcard.sh --from-kernels build/kernels --bm800pad-dir build/bm800pad --out build/sdcard --skip-tests
 
-      - name: Upload RPIMultiEmu Pi 5 multi-boot SD card image
+      - name: Upload RPIMultiEmu Pi 5 SD card image
         uses: actions/upload-artifact@v4
         with:
           name: rpimultiemu-pi5
-          path: build/sdcard-multiboot/
+          path: build/sdcard/
           if-no-files-found: error

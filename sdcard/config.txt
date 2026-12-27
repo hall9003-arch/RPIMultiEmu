@@ -1,51 +1,39 @@
 #
-# RPIMultiEmu (Standalone BM7800) - bare metal Atari 7800 emulator for Raspberry Pi 4 and 5 (64-bit)
+# RPIMultiEmu — Bare-Metal Multi-Boot SD Card for Raspberry Pi 5
+# (BM7800 + BM800Pad + BMC64 + BMColeco + BM2600Pad + FBNeoFullPad)
 #
-# Raspberry Pi firmware settings. Emulator options are in cmdline.txt
-# (and overridden by bm7800.cfg when saved from the OSD menu).
+# Normal power-on (and selecting "Reboot" inside any emulator) loads the
+# RPIMultiEmu Boot Menu below. Selecting an emulator writes a one-shot
+# tryboot.txt and triggers a clean hardware reboot into that emulator.
+#
+# Note: HDMI video settings are kept directly in this file (not via include)
+# because BMC64's Pi 5 board driver parses /config.txt directly for
+# hdmi_group and hdmi_mode to select 720p vs 1080p.
 #
 
-# Pi 4 B and Pi 400 (64-bit kernel at 0x80000 with Circle's ARM stub)
-[pi4]
-arm_64bit=1
-kernel_address=0x80000
-kernel=kernel8-rpi4.img
-armstub=armstub8-rpi4.bin
-
-# Pi 5, Pi 500 and Pi 500+ (64-bit kernel; firmware lives in EEPROM)
 [pi5]
 arm_64bit=1
 kernel_address=0x80000
-kernel=kernel_2712.img
+kernel=bootmenu-rpi5.img
 framebuffer_depth=32
 framebuffer_ignore_alpha=1
 
 [all]
-
-# Default video mode for Pi 4 firmware: 1280x720 @ 60 Hz (NTSC).
-# RPIMultiEmu's KMS display driver automatically switches exact refresh rates
-# (59.92 Hz NTSC / 49.86 Hz PAL) to match each Atari 7800 cartridge.
-# On Pi 5, resolution is chosen in the OSD menu (resolution=auto|1920x1080|1280x720).
 disable_overscan=1
+sdtv_mode=16
 hdmi_group=1
 hdmi_mode=4
+gpu_mem=64
+disable_splash=1
+boot_delay=0
+cmdline=cmdline.txt
 
-[pi4]
-hdmi_group:1=1
-hdmi_mode:1=4
-[all]
-
-# Other useful Pi 4 HDMI modes (hdmi_group=1):
+# Other useful HDMI modes (hdmi_group=1):
 #   hdmi_mode=4   720p  60 Hz (NTSC)    hdmi_mode=19  720p  50 Hz (PAL)
 #   hdmi_mode=16  1080p 60 Hz (NTSC)    hdmi_mode=31  1080p 50 Hz (PAL)
-# For CRT shader + curvature, 1080p (hdmi_mode=16) gives the sharpest scanlines.
 
 # Uncomment if you get no picture
 #hdmi_safe=1
 
 # Uncomment to force HDMI audio on DVI-compatible monitors
 #hdmi_drive=2
-
-gpu_mem=64
-disable_splash=1
-boot_delay=0

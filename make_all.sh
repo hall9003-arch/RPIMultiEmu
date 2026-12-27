@@ -1,38 +1,39 @@
 #!/bin/bash
 #
-# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs) and RPIMultiEmu
-# kernels for Raspberry Pi 4 or Raspberry Pi 5 (64-bit).
+# make_all.sh - builds circle-stdlib (Circle + newlib + fatfs) and all
+# in-repo RPIMultiEmu bare-metal kernels for Raspberry Pi 5 (64-bit):
+#   - bm7800-rpi5.img       (Atari 7800 ProSystem)
+#   - bootmenu-rpi5.img     (RPIMultiEmu 6-system Boot Menu)
+#   - bmcoleco-rpi5.img     (ColecoVision / Gearcoleco)
+#   - bm2600pad-rpi5.img    (Atari 2600 VCS / Stella + 4-Paddle)
+#   - fbneofullpad-rpi5.img (FinalBurn Neo Full + 4-Paddle)
 #
-#   ./make_all.sh [pi4|pi5] [--skip-patches]
-#
-#   pi4 (default)  kernel8-rpi4.img + armstub8-rpi4.bin (Pi 4 B, Pi 400)
-#   pi5            kernel_2712.img (Pi 5, Pi 500, Pi 500+)
+#   ./make_all.sh [--skip-patches]
 #
 
-set -e
+set -euo pipefail
 
 SRC_DIR=$(cd "$(dirname "$0")" && pwd)
 CIRCLE_STDLIB=$SRC_DIR/third_party/circle-stdlib
 CIRCLE_HOME=$CIRCLE_STDLIB/libs/circle
 
-BOARD=""
 SKIP_PATCHES=0
 
 for arg in "$@"
 do
     case "$arg" in
-        pi4|pi5) BOARD=$arg ;;
+        pi5) ;;
         --skip-patches) SKIP_PATCHES=1 ;;
-        *) echo "Usage: $0 [pi4|pi5] [--skip-patches]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [--skip-patches]" >&2; exit 1 ;;
     esac
 done
-BOARD=${BOARD:-pi4}
-RASPI=${BOARD#pi}
 
-case "$RASPI" in
-    4) KERNEL=kernel8-rpi4.img ;;
-    5) KERNEL=kernel_2712.img; BOOTMENU=bootmenu-rpi5; COLECO=bmcoleco-rpi5; A2600=bm2600pad-rpi5; FBNEOFULLPAD=fbneofullpad-rpi5 ;;
-esac
+RASPI=5
+BM7800=bm7800-rpi5
+BOOTMENU=bootmenu-rpi5
+COLECO=bmcoleco-rpi5
+A2600=bm2600pad-rpi5
+FBNEOFULLPAD=fbneofullpad-rpi5
 
 if [ ! -f "$SRC_DIR/sdcard/config.txt" ]
 then
@@ -42,7 +43,7 @@ fi
 
 for tool in make patch makeinfo git
 do
-    if ! command -v $tool >/dev/null 2>&1
+    if ! command -v "$tool" >/dev/null 2>&1
     then
         echo "Missing $tool. On Debian/Ubuntu: sudo apt-get install build-essential texinfo git" >&2
         exit 1
@@ -105,58 +106,46 @@ echo "BUILD ADDONS (fatfs)"
 echo "=============================================================="
 make -C "$CIRCLE_HOME/addon/fatfs" -j"$(nproc)"
 
-if [ "$RASPI" = "4" ]
-then
-    echo "=============================================================="
-    echo "BUILD ARMSTUB64 (Pi 4)"
-    echo "=============================================================="
-    make -C "$CIRCLE_HOME/boot" armstub64
-fi
-
 echo "=============================================================="
-echo "BUILD KERNEL ($KERNEL)"
+echo "BUILD BM7800 (${BM7800}.img)"
 echo "=============================================================="
 cd "$SRC_DIR"
 make clean >/dev/null
-make -j"$(nproc)"
+rm -f "${BM7800}.img" "${BM7800}.elf" "${BM7800}.lst" "${BM7800}.map"
+make TARGET="$BM7800" -j"$(nproc)"
 
-if [ "$RASPI" = "5" ]
+echo "=============================================================="
+echo "BUILD BOOT MENU (${BOOTMENU}.img)"
+echo "=============================================================="
+rm -f src/bootmenu/*.o src/bootmenu/*.d "${BOOTMENU}.img" "${BOOTMENU}.elf" "${BOOTMENU}.lst" "${BOOTMENU}.map"
+make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD BMCOLECO (${COLECO}.img)"
+echo "=============================================================="
+rm -f src/coleco/*.o src/coleco/*.d build/coleco/kernel.o build/coleco/logging.o "${COLECO}.img" "${COLECO}.elf" "${COLECO}.lst" "${COLECO}.map"
+make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD BM2600Pad (${A2600}.img)"
+echo "=============================================================="
+rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
+make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
+
+echo "=============================================================="
+echo "BUILD FBNEOFULLPAD (${FBNEOFULLPAD}.img)"
+echo "=============================================================="
+"$SRC_DIR/get_fbneo.sh"
+rm -f src/fbneofullpad/*.o src/fbneofullpad/*.d build/fbneofullpad/kernel.o build/fbneofullpad/logging.o "${FBNEOFULLPAD}.img" "${FBNEOFULLPAD}.elf" "${FBNEOFULLPAD}.lst" "${FBNEOFULLPAD}.map"
+make -f Makefile.fbneofullpad TARGET="$FBNEOFULLPAD" -j"$(nproc)"
+FBNEOFULLPAD_END_HEX=$(aarch64-none-elf-nm -n "${FBNEOFULLPAD}.elf" | awk '$3 == "_end" { print $1; exit }')
+FBNEOFULLPAD_IMG_BYTES=$(wc -c < "${FBNEOFULLPAD}.img")
+echo "  ${FBNEOFULLPAD}.img: ${FBNEOFULLPAD_IMG_BYTES} bytes, _end=0x${FBNEOFULLPAD_END_HEX} (limit 0x10080000)"
+if [ -n "$FBNEOFULLPAD_END_HEX" ] && [ $((0x$FBNEOFULLPAD_END_HEX)) -gt $((0x10080000)) ]
 then
-    echo "=============================================================="
-    echo "BUILD BOOT MENU (${BOOTMENU}.img)"
-    echo "=============================================================="
-    rm -f src/bootmenu/*.o src/bootmenu/*.d "${BOOTMENU}.img" "${BOOTMENU}.elf" "${BOOTMENU}.lst" "${BOOTMENU}.map"
-    make -f Makefile.bootmenu TARGET="$BOOTMENU" -j"$(nproc)"
-
-    echo "=============================================================="
-    echo "BUILD BMCOLECO (${COLECO}.img)"
-    echo "=============================================================="
-    rm -f src/coleco/*.o src/coleco/*.d build/coleco/kernel.o build/coleco/logging.o "${COLECO}.img" "${COLECO}.elf" "${COLECO}.lst" "${COLECO}.map"
-    make -f Makefile.coleco TARGET="$COLECO" -j"$(nproc)"
-
-    echo "=============================================================="
-    echo "BUILD BM2600Pad (${A2600}.img)"
-    echo "=============================================================="
-    rm -f src/a2600/*.o src/a2600/*.d build/a2600/kernel.o build/a2600/logging.o "${A2600}.img" "${A2600}.elf" "${A2600}.lst" "${A2600}.map"
-    make -f Makefile.a2600 TARGET="$A2600" -j"$(nproc)"
-
-    echo "=============================================================="
-    echo "BUILD FBNEOFULLPAD (${FBNEOFULLPAD}.img)"
-    echo "=============================================================="
-    "$SRC_DIR/get_fbneo.sh"
-    rm -f src/fbneofullpad/*.o src/fbneofullpad/*.d build/fbneofullpad/kernel.o build/fbneofullpad/logging.o "${FBNEOFULLPAD}.img" "${FBNEOFULLPAD}.elf" "${FBNEOFULLPAD}.lst" "${FBNEOFULLPAD}.map"
-    make -f Makefile.fbneofullpad TARGET="$FBNEOFULLPAD" -j"$(nproc)"
-    FBNEOFULLPAD_END_HEX=$(aarch64-none-elf-nm -n "${FBNEOFULLPAD}.elf" | awk '$3 == "_end" { print $1; exit }')
-    FBNEOFULLPAD_IMG_BYTES=$(wc -c < "${FBNEOFULLPAD}.img")
-    echo "  ${FBNEOFULLPAD}.img: ${FBNEOFULLPAD_IMG_BYTES} bytes, _end=0x${FBNEOFULLPAD_END_HEX} (limit 0x10080000)"
-    if [ -n "$FBNEOFULLPAD_END_HEX" ] && [ $((0x$FBNEOFULLPAD_END_HEX)) -gt $((0x10080000)) ]
-    then
-        echo "ERROR: ${FBNEOFULLPAD}.elf _end (0x${FBNEOFULLPAD_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
-        exit 1
-    fi
-    echo
-    echo "Built $KERNEL, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEOFULLPAD}.img for $BOARD"
-else
-    echo
-    echo "Built $KERNEL and armstub8-rpi4.bin for $BOARD (standalone BM7800)"
+    echo "ERROR: ${FBNEOFULLPAD}.elf _end (0x${FBNEOFULLPAD_END_HEX}) exceeds MEM_KERNEL_END (0x10080000)!" >&2
+    exit 1
 fi
+
+echo
+echo "Built ${BM7800}.img, ${BOOTMENU}.img, ${COLECO}.img, ${A2600}.img, and ${FBNEOFULLPAD}.img for Raspberry Pi 5"

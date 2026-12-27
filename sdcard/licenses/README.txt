@@ -18,8 +18,8 @@ Host Engine & Boot Menu
   GNU GPL v2.0 or later (Linux-V3D.txt, GPL-2.0.txt)
 - Mesa V3D driver references (Broadcom / Raspberry Pi / Intel / Rob Clark):
   MIT License (Mesa-MIT.txt)
-- Raspberry Pi 4 & 5 firmware and device trees:
-  See /COPYING.linux (Pi 4 & Pi 5) and /LICENCE.broadcom (Pi 4)
+- Raspberry Pi 5 device trees and overlays:
+  See /COPYING.linux
 
 Emulator Cores
 --------------
@@ -27,11 +27,11 @@ Emulator Cores
   GNU GPL v2.0 or later (ProSystem.txt, GPL-2.0.txt)
 - BM7800 — BupBoop / CoreTone audio engine (Osman Celimli):
   zlib License (BupBoop.txt)
-- BM800Pad (Pi 5 multi-boot) — Atari 800XL / XE / 5200 emulator
+- BM800Pad — Atari 800XL / XE / 5200 emulator
   (hall9003-arch/BM800Pad, based on BMA800XL by aminch, atari800 by the
   Atari800 Development Team, and AltirraOS by Avery Lee):
   GNU GPL v3.0 / GPL v2.0+ (see README-BM800Pad.txt if present)
-- BMC64 (Pi 5 multi-boot) — Commodore 64 emulator
+- BMC64 — Commodore 64 emulator
   (Randy Rossi / VICE Team):
   GNU GPL v2.0+ / GPL v3.0 (see README-BMC64.txt if present)
 - BMColeco — Gearcoleco ColecoVision emulator core (Ignacio Sanchez):

@@ -36,7 +36,7 @@ Up to 4 USB gamepads are detected automatically (Gamepad 1 → Port 1, Gamepad 2
 
 ### 2-Button Atari 7800 ProLine GPIO Joysticks
 
-Enable `gpio_joysticks=1` in `cmdline.txt` or in the OSD (*Audio & Controls → GPIO Joysticks*, save & reboot). All pins are active-low with internal pull-ups enabled (switch connects pin to `GND`).
+Enable `gpio_joysticks=1` in `cmdline-bm7800.txt` or in the OSD (*Audio & Controls → GPIO Joysticks*, save & reboot). All pins are active-low with internal pull-ups enabled (switch connects pin to `GND`).
 
 This extends BMC64/BMA800XL "GPIO Config 1" by adding a 6th pin per port for the Atari 7800's second fire button; classic 1-button Atari 2600/800 joysticks remain 100% compatible.
 
@@ -56,18 +56,18 @@ This extends BMC64/BMA800XL "GPIO Config 1" by adding a 6th pin per port for the
 
 Both `BM2600Pad` (`cmdline-bm2600pad.txt`, `SD:/bm2600pad.cfg`) and `BM800Pad` (`cmdline-bm800pad.txt`) share the same **Dual DE-9 GPIO + Waveshare RP2040-Zero UART3 (`GPIO 9 / RXD3`, Pin 21, 921,600 baud)** hardware for 2 Atari joysticks and up to **4 Atari CX30 paddles** with per-port hot-plug auto-detection (`gpio_joysticks=1 joy1_mode=auto joy2_mode=auto`). See [docs/PADDLE_INTEGRATION.md](PADDLE_INTEGRATION.md) for the full pinout, protocol, and sweep-range (`paddle_range=authentic|wide|tight`) details.
 
-## Configuration Options (`cmdline.txt` & `bm7800.cfg`)
+## Configuration Options (`cmdline-bm7800.txt` & `bm7800.cfg`)
 
-Settings saved from the OSD menu are stored in `SD:/bm7800.cfg` and override `cmdline.txt`.
+Settings saved from the OSD menu are stored in `SD:/bm7800.cfg` and override `cmdline-bm7800.txt`.
 
 | Option | Values (default first) | Description |
 | --- | --- | --- |
-| `cart` | *(empty)* or path (e.g. `/roms/galaga.a78`) | Auto-boot directly into a cartridge |
+| `cart` | *(empty)* or path (e.g. `/atari7800/roms/galaga.a78`) | Auto-boot directly into a cartridge |
 | `region` | `auto`, `ntsc`, `pal` | TV standard (auto uses A78 header/database) |
 | `palette` | `prosystem`, `warm` | Color palette preset |
 | `border` | `normal`, `full` | Visible area vs full MARIA overscan |
 | `vsync` | `auto`, `on`, `off` | Frame pacing mode |
-| `video_driver` | `kms`, `hvs`, `firmware` | Pi 4/5 display driver (reboot) |
+| `video_driver` | `kms`, `hvs`, `firmware` | Pi 5 display driver (reboot) |
 | `resolution` | `auto`, `1920x1080`, `1280x720` | Pi 5 KMS output resolution |
 | `crt_shader` | `0`, `1` | Enable V3D GPU `crt-pi` scanline shader (reboot) |
 | `crt_curvature` | `0`, `1` | Enable CRT barrel curvature (reboot) |

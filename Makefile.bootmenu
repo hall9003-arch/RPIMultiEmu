@@ -2,14 +2,14 @@
 # Makefile.bootmenu - builds the RPIMultiEmu bare-metal Multi-Boot Menu kernel
 # (bootmenu-rpi5.img for Raspberry Pi 5).
 #
-# Run after circle-stdlib has been built by ./make_all.sh pi5:
+# Run after circle-stdlib has been built by ./make_all.sh:
 #   make -f Makefile.bootmenu TARGET=bootmenu-rpi5
 #
 
 ROOT := $(CURDIR)
 
 ifeq ($(wildcard third_party/circle-stdlib/Config.mk),)
-$(error circle-stdlib is not configured. Run ./make_all.sh pi5 first)
+$(error circle-stdlib is not configured. Run ./make_all.sh first)
 endif
 
 include third_party/circle-stdlib/Config.mk
@@ -22,12 +22,11 @@ endif
 RPIMULTIEMU_VERSION ?= $(shell sh tools/version.sh --semver)
 RPIMULTIEMU_GIT ?= $(shell sh tools/version.sh --git)
 
-OBJS = src/bootmenu/main.o src/bootmenu/bootmenu.o src/bootmenu/bootmenu_config.o \
-       src/options.o src/gamepad_profiles.o
+TARGET ?= bootmenu-rpi5
 
-ifeq ($(RASPPI),5)
-OBJS += src/pi45/board.o src/pi45/fan.o
-endif
+OBJS = src/bootmenu/main.o src/bootmenu/bootmenu.o src/bootmenu/bootmenu_config.o \
+       src/options.o src/gamepad_profiles.o \
+       src/pi45/board.o src/pi45/fan.o
 
 include $(CIRCLEHOME)/Rules.mk
 

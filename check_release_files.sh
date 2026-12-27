@@ -1,67 +1,13 @@
 #!/bin/bash
 #
-# check_release_files.sh - verifies staged standalone BM7800 SD card files (Pi 4 & Pi 5).
+# check_release_files.sh - verifies staged RPIMultiEmu 6-system Pi 5 SD card files.
 #
-#   ./check_release_files.sh [--release] [RELEASE_DIRECTORY]
+#   ./check_release_files.sh [RELEASE_DIRECTORY]
 #
+
+set -euo pipefail
 
 SRC_DIR=$(cd "$(dirname "$0")" && pwd)
-
-KERNELS=(
-    "kernel8-rpi4.img"  # Pi 4 B, Pi 400 (64-bit)
-    "kernel_2712.img"   # Pi 5, Pi 500, Pi 500+ (64-bit)
-)
-
-PI4_FILES=(
-    "start4.elf"
-    "fixup4.dat"
-    "bcm2711-rpi-4-b.dtb"
-    "bcm2711-rpi-400.dtb"
-    "armstub8-rpi4.bin"
-    "COPYING.linux"
-    "LICENCE.broadcom"
-)
-
-PI5_FILES=(
-    "bcm2712-rpi-5-b.dtb"
-    "bcm2712d0-rpi-5-b.dtb"
-    "bcm2712-rpi-500.dtb"
-    "overlays/bcm2712d0.dtbo"
-    "COPYING.linux"
-)
-
-REQUIRED_FILES=(
-    "config.txt"
-    "cmdline.txt"
-    "LICENSE.txt"
-    "README.txt"
-    "licenses/README.txt"
-    "licenses/ProSystem.txt"
-    "licenses/BupBoop.txt"
-    "licenses/Apache-2.0.txt"
-    "licenses/crt-pi.txt"
-    "licenses/GPL-2.0.txt"
-    "licenses/Linux-V3D.txt"
-    "licenses/Mesa-MIT.txt"
-    "licenses/newlib.txt"
-    "licenses/libgloss.txt"
-    "licenses/GCC-Runtime.txt"
-    "licenses/Gearcoleco.txt"
-    "licenses/Stella.txt"
-    "licenses/FBNeo.txt"
-    "licenses/Blip_Buffer.txt"
-    "licenses/miniz.txt"
-    "atari7800/roms/README.txt"
-    "atari7800/states/README.txt"
-    "atari7800/bios/README.txt"
-)
-
-RELEASE=0
-if [ "${1:-}" = "--release" ]
-then
-    RELEASE=1
-    shift
-fi
 
 RELEASE_DIRECTORY=${1:-$SRC_DIR/build/sdcard}
 RELEASE_DIRECTORY=${RELEASE_DIRECTORY%/}
@@ -72,77 +18,112 @@ then
     exit 2
 fi
 
+REQUIRED=(
+    "bootmenu-rpi5.img"
+    "bm7800-rpi5.img"
+    "bm800pad-rpi5.img"
+    "bmc64-rpi5.img"
+    "bmcoleco-rpi5.img"
+    "bm2600pad-rpi5.img"
+    "fbneofullpad-rpi5.img"
+    "bcm2712-rpi-5-b.dtb"
+    "bcm2712d0-rpi-5-b.dtb"
+    "bcm2712-rpi-500.dtb"
+    "overlays/bcm2712d0.dtbo"
+    "COPYING.linux"
+    "config.txt"
+    "cmdline.txt"
+    "cmdline-bm7800.txt"
+    "cmdline-bm800pad.txt"
+    "cmdline-bmc64.txt"
+    "cmdline-bmcoleco.txt"
+    "cmdline-bm2600pad.txt"
+    "cmdline-fbneofullpad.txt"
+    "settings.txt"
+    "README.txt"
+    "tmp"
+    "atari7800/roms/README.txt"
+    "atari7800/bios/README.txt"
+    "atari7800/states/README.txt"
+    "atari800/disks/README.txt"
+    "atari800/carts/README.txt"
+    "C64/bootstat.txt"
+    "C64/README.txt"
+    "C64/bios/README.txt"
+    "C64/disks/README.txt"
+    "C64/carts/README.txt"
+    "C64/tapes/README.txt"
+    "C64/prg/README.txt"
+    "C64/snapshots/README.txt"
+    "coleco/roms/README.txt"
+    "coleco/bios/README.txt"
+    "coleco/states/README.txt"
+    "atari2600/roms/README.txt"
+    "atari2600/states/README.txt"
+    "fbneofullpad/roms/README.txt"
+    "fbneofullpad/bios/README.txt"
+    "fbneofullpad/states/README.txt"
+    "fbneofullpad/saves/README.txt"
+    "fbneofullpad/configs/warlords.cfg"
+    "fbneofullpad/configs/README.txt"
+    "LICENSE.txt"
+    "licenses/README.txt"
+    "licenses/Apache-2.0.txt"
+    "licenses/GPL-2.0.txt"
+    "licenses/ProSystem.txt"
+    "licenses/BupBoop.txt"
+    "licenses/crt-pi.txt"
+    "licenses/Linux-V3D.txt"
+    "licenses/Mesa-MIT.txt"
+    "licenses/GCC-Runtime.txt"
+    "licenses/newlib.txt"
+    "licenses/libgloss.txt"
+    "licenses/Gearcoleco.txt"
+    "licenses/Blip_Buffer.txt"
+    "licenses/miniz.txt"
+    "licenses/Stella.txt"
+    "licenses/FBNeo.txt"
+)
+
 problems=0
 
-for required_file in "${REQUIRED_FILES[@]}"
+for f in "${REQUIRED[@]}"
 do
-    if [ ! -f "$RELEASE_DIRECTORY/$required_file" ]
+    if [ ! -e "$RELEASE_DIRECTORY/$f" ]
     then
-        echo "Missing: $required_file"
+        echo "Missing: $f" >&2
         problems=1
-    elif [ ! -s "$RELEASE_DIRECTORY/$required_file" ]
+    elif [ ! -d "$RELEASE_DIRECTORY/$f" ] && [ ! -s "$RELEASE_DIRECTORY/$f" ]
     then
-        echo "Empty: $required_file"
+        echo "Empty: $f" >&2
         problems=1
     fi
 done
 
-version="BM7800 $(sh "$SRC_DIR/tools/version.sh" --semver) ($(sh "$SRC_DIR/tools/version.sh" --git),"
-kernels_found=0
-for kernel in "${KERNELS[@]}"
-do
-    path="$RELEASE_DIRECTORY/$kernel"
-    if [ ! -s "$path" ]
+semver=$(sh "$SRC_DIR/tools/version.sh" --semver)
+gitrev=$(sh "$SRC_DIR/tools/version.sh" --git)
+
+check_kernel_version() {
+    local img="$1"
+    local expected="$2"
+    local path="$RELEASE_DIRECTORY/$img"
+    if [ -s "$path" ] && ! grep -qaF "$expected" "$path"
     then
-        if [ "$RELEASE" -eq 1 ]
-        then
-            echo "Missing or empty: $kernel"
-            problems=1
-        fi
-        continue
-    fi
-    kernels_found=$((kernels_found + 1))
-    if ! grep -qaF "$version" "$path"
-    then
-        echo "$kernel is not \"$version ...\": rebuild it"
+        echo "$img does not contain \"$expected\": rebuild it" >&2
         problems=1
     fi
-done
+}
 
-if [ -s "$RELEASE_DIRECTORY/kernel8-rpi4.img" ]
-then
-    for pi4_file in "${PI4_FILES[@]}"
-    do
-        if [ ! -s "$RELEASE_DIRECTORY/$pi4_file" ]
-        then
-            echo "Missing or empty (needed by Pi 4): $pi4_file"
-            problems=1
-        fi
-    done
-fi
-
-if [ -s "$RELEASE_DIRECTORY/kernel_2712.img" ]
-then
-    for pi5_file in "${PI5_FILES[@]}"
-    do
-        if [ ! -s "$RELEASE_DIRECTORY/$pi5_file" ]
-        then
-            echo "Missing or empty (needed by Pi 5): $pi5_file"
-            problems=1
-        fi
-    done
-fi
-
-if [ "$kernels_found" -eq 0 ]
-then
-    echo "Missing: a kernel (${KERNELS[*]})"
-    problems=1
-fi
+check_kernel_version "bootmenu-rpi5.img"     "RPIMultiEmu Boot Menu ${semver} (${gitrev})"
+check_kernel_version "bm7800-rpi5.img"       "BM7800 ${semver} (${gitrev},"
+check_kernel_version "bmcoleco-rpi5.img"     "BMColeco ${semver} (${gitrev},"
+check_kernel_version "bm2600pad-rpi5.img"    "BM2600Pad ${semver} (${gitrev},"
+check_kernel_version "fbneofullpad-rpi5.img" "FBNeoFullPad ${semver} (${gitrev},"
 
 if [ "$problems" -ne 0 ]
 then
-    echo "Release files in $RELEASE_DIRECTORY are not complete." >&2
+    echo "RPIMultiEmu release files in $RELEASE_DIRECTORY are not complete." >&2
     exit 1
 fi
 
-echo "Release files in $RELEASE_DIRECTORY are complete."
+echo "RPIMultiEmu release files in $RELEASE_DIRECTORY are complete."
