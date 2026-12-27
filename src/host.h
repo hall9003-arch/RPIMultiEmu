@@ -60,6 +60,10 @@ int host_video_init_rgb565(int width, int height, uint16_t **pixels,
 /* Area of the frame buffer that is shown, and its display aspect ratio
    (width / height). */
 void host_video_set_view(int x, int y, int w, int h, double aspect);
+/* Like host_video_set_view(), but overrides the vertical screen scale
+   (0.50..1.00; <= 0 uses the global "scale" option). */
+void host_video_set_view_scaled(int x, int y, int w, int h, double aspect,
+                                double scale);
 /* Sets palette entry INDEX to 0xRRGGBB. Takes effect at host_video_update_palette. */
 void host_video_set_palette(int index, uint32_t rgb);
 void host_video_update_palette(void);

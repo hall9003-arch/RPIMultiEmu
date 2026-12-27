@@ -301,11 +301,11 @@ void Pi4Video::SetView(int x, int y, int w, int h, double aspect,
   m_nViewH = h;
 
   unsigned dest_h;
-  if (m_bFiltered) {
-    dest_h = (unsigned)(m_nHeight * scale);
+  if (m_bFiltered || scale < 0.999) {
+    dest_h = (unsigned)(m_nHeight * scale + 0.5);
     m_nRepeat = 1;
   } else {
-    unsigned repeat = (unsigned)(m_nHeight * scale) / (unsigned)h;
+    unsigned repeat = m_nHeight / (unsigned)h;
     if (repeat == 0) {
       repeat = 1;
     }
@@ -318,9 +318,13 @@ void Pi4Video::SetView(int x, int y, int w, int h, double aspect,
   if (dest_h == 0) {
     dest_h = 1;
   }
+  unsigned max_w = scale < 0.999 ? (unsigned)(m_nWidth * scale + 0.5) : m_nWidth;
+  if (max_w > m_nWidth) {
+    max_w = m_nWidth;
+  }
   unsigned dest_w = (unsigned)(dest_h * aspect + 0.5);
-  if (dest_w > m_nWidth) {
-    dest_w = m_nWidth;
+  if (dest_w > max_w) {
+    dest_w = max_w;
   }
   const unsigned bytes = m_nDepth / 8;
   dest_w &= ~(16 / bytes - 1);
@@ -387,50 +391,52 @@ void Pi4Video::UpdatePalette(void) {
 void Pi4Video::DrawSharp(uint8_t *page) {
   const unsigned bytes = m_nDepth / 8;
   alignas(16) uint8_t line[4096 * 4];
-  if (m_nDestW * bytes > sizeof line) {
+  if (m_nDestW * bytes > sizeof line || m_nDestH == 0 || m_nViewH <= 0) {
     return;
   }
-  for (int y = 0; y < m_nViewH; y++) {
-    const uint8_t *src = m_pSource + (size_t)(m_nViewY + y) * m_nSourcePitch;
-    if (m_nSourceBpp == 2) {
-      const uint16_t *src16 = (const uint16_t *)src;
-      if (m_nDepth == 32) {
+  int prev_src_y = -1;
+  for (unsigned y = 0; y < m_nDestH; y++) {
+    int src_y = m_nViewY + (int)((y * (unsigned)m_nViewH) / m_nDestH);
+    if (src_y != prev_src_y) {
+      prev_src_y = src_y;
+      const uint8_t *src = m_pSource + (size_t)src_y * m_nSourcePitch;
+      if (m_nSourceBpp == 2) {
+        const uint16_t *src16 = (const uint16_t *)src;
+        if (m_nDepth == 32) {
+          uint32_t *line32 = (uint32_t *)line;
+          for (unsigned i = 0; i < m_nDestW; i++) {
+            line32[i] = Rgb565ToArgb32(src16[m_pColumn[i]]);
+          }
+        } else if (m_nDepth == 16) {
+          uint16_t *line16 = (uint16_t *)line;
+          for (unsigned i = 0; i < m_nDestW; i++) {
+            line16[i] = src16[m_pColumn[i]];
+          }
+        } else {
+          for (unsigned i = 0; i < m_nDestW; i++) {
+            line[i] = (uint8_t)(src16[m_pColumn[i]] >> 8);
+          }
+        }
+      } else if (m_nDepth == 8) {
+        for (unsigned i = 0; i < m_nDestW; i++) {
+          line[i] = src[m_pColumn[i]];
+        }
+      } else if (m_nDepth == 32) {
+        // The Pi 5's firmware gives the depth set in config.txt.
         uint32_t *line32 = (uint32_t *)line;
         for (unsigned i = 0; i < m_nDestW; i++) {
-          line32[i] = Rgb565ToArgb32(src16[m_pColumn[i]]);
-        }
-      } else if (m_nDepth == 16) {
-        uint16_t *line16 = (uint16_t *)line;
-        for (unsigned i = 0; i < m_nDestW; i++) {
-          line16[i] = src16[m_pColumn[i]];
+          line32[i] = m_Palette32[src[m_pColumn[i]]];
         }
       } else {
+        uint16_t *line16 = (uint16_t *)line;
         for (unsigned i = 0; i < m_nDestW; i++) {
-          line[i] = (uint8_t)(src16[m_pColumn[i]] >> 8);
+          line16[i] = m_Palette565[src[m_pColumn[i]]];
         }
       }
-    } else if (m_nDepth == 8) {
-      for (unsigned i = 0; i < m_nDestW; i++) {
-        line[i] = src[m_pColumn[i]];
-      }
-    } else if (m_nDepth == 32) {
-      // The Pi 5's firmware gives the depth set in config.txt.
-      uint32_t *line32 = (uint32_t *)line;
-      for (unsigned i = 0; i < m_nDestW; i++) {
-        line32[i] = m_Palette32[src[m_pColumn[i]]];
-      }
-    } else {
-      uint16_t *line16 = (uint16_t *)line;
-      for (unsigned i = 0; i < m_nDestW; i++) {
-        line16[i] = m_Palette565[src[m_pColumn[i]]];
-      }
     }
-    uint8_t *dst = page + (size_t)(m_nDestY + y * m_nRepeat) * m_nPitch +
+    uint8_t *dst = page + (size_t)(m_nDestY + y) * m_nPitch +
                    m_nDestX * bytes;
-    for (unsigned r = 0; r < m_nRepeat; r++) {
-      ToFrameBuffer(dst, line, m_nDestW * bytes, 0);
-      dst += m_nPitch;
-    }
+    ToFrameBuffer(dst, line, m_nDestW * bytes, 0);
   }
 }
 
@@ -643,10 +649,10 @@ void Pi4Video::SetViewKms(int x, int y, int w, int h, double aspect,
 
   const unsigned width = m_pKms->Width(), height = m_pKms->Height();
   unsigned dest_h;
-  if (m_bFiltered) {
-    dest_h = (unsigned)(height * scale);
+  if (m_bFiltered || scale < 0.999) {
+    dest_h = (unsigned)(height * scale + 0.5);
   } else {
-    unsigned repeat = (unsigned)(height * scale) / (unsigned)h;
+    unsigned repeat = height / (unsigned)h;
     dest_h = (repeat == 0 ? 1 : repeat) * (unsigned)h;
   }
   if (dest_h > height) {
@@ -655,9 +661,16 @@ void Pi4Video::SetViewKms(int x, int y, int w, int h, double aspect,
   if (dest_h == 0) {
     dest_h = 1;
   }
+  unsigned max_w = scale < 0.999 ? (unsigned)(width * scale + 0.5) : width;
+  if (max_w > width) {
+    max_w = width;
+  }
   unsigned dest_w = (unsigned)(dest_h * aspect + 0.5);
-  if (dest_w > width) {
-    dest_w = width;
+  if (dest_w > max_w) {
+    dest_w = max_w;
+  }
+  if (dest_w == 0) {
+    dest_w = 1;
   }
   unsigned dest_x = (width - dest_w) / 2;
   unsigned dest_y = (height - dest_h) / 2;

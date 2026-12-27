@@ -751,7 +751,7 @@ static void handle_video_action(enum fbneofullpad_nav nav)
 	static const char *const vsync_vals[3] = { "auto", "on", "off" };
 	static const char *const res_vals[3]   = { "auto", "1280x720", "1920x1080" };
 	int has_res = host_display_resolution_choice();
-	int count = has_res ? 6 : 5;
+	int count = has_res ? 7 : 6;
 	status_banner[0] = '\0';
 
 	if (nav == BMFBP_NAV_MENU) {
@@ -763,15 +763,35 @@ static void handle_video_action(enum fbneofullpad_nav nav)
 	if (nav == BMFBP_NAV_UP)   { cur_sel = (cur_sel + count - 1) % count; return; }
 	if (nav == BMFBP_NAV_DOWN) { cur_sel = (cur_sel + 1) % count; return; }
 
+	if (cur_sel == 0) {
+		if (nav == BMFBP_NAV_LEFT) {
+			if (bmfbf_cfg.screen_scale > BMFBP_SCREEN_SCALE_MIN)
+				bmfbf_cfg.screen_scale--;
+		} else if (nav == BMFBP_NAV_RIGHT) {
+			if (bmfbf_cfg.screen_scale < BMFBP_SCREEN_SCALE_MAX)
+				bmfbf_cfg.screen_scale++;
+		} else if (nav == BMFBP_NAV_ACCEPT) {
+			bmfbf_cfg.screen_scale = BMFBP_SCREEN_SCALE_DEF;
+		} else {
+			return;
+		}
+		fbneofullpad_apply_video_scale();
+		if (fbneofullpad_is_loaded())
+			snprintf(status_banner, sizeof(status_banner), "Live! Save Game or Global in Main");
+		else
+			snprintf(status_banner, sizeof(status_banner), "Live! Save Settings in Main");
+		return;
+	}
+
 	int delta = (nav == BMFBP_NAV_LEFT) ? -1
 	          : (nav == BMFBP_NAV_RIGHT || nav == BMFBP_NAV_ACCEPT) ? 1 : 0;
 	if (!delta) return;
 
-	if (cur_sel == 0)      toggle_host_bool("crt_shader", 0);
-	else if (cur_sel == 1) toggle_host_bool("smooth", 0);
-	else if (cur_sel == 2) toggle_host_bool("crt_curvature", 0);
-	else if (cur_sel == 3) cycle_option("vsync", "auto", vsync_vals, 3, delta);
-	else if (has_res && cur_sel == 4) cycle_option("resolution", "auto", res_vals, 3, delta);
+	if (cur_sel == 1)      toggle_host_bool("crt_shader", 0);
+	else if (cur_sel == 2) toggle_host_bool("smooth", 0);
+	else if (cur_sel == 3) toggle_host_bool("crt_curvature", 0);
+	else if (cur_sel == 4) cycle_option("vsync", "auto", vsync_vals, 3, delta);
+	else if (has_res && cur_sel == 5) cycle_option("resolution", "auto", res_vals, 3, delta);
 	else if (nav == BMFBP_NAV_ACCEPT) { cur_page = PAGE_MAIN; cur_sel = 0; return; }
 	snprintf(status_banner, sizeof(status_banner), "Save Settings + Reboot to apply");
 }
@@ -1153,18 +1173,38 @@ void fbneofullpad_osd_render(uint16_t *fb, int pitch_pixels)
 		}
 	} else if (cur_page == PAGE_VIDEO) {
 		int has_res = host_display_resolution_choice();
-		int y = 34;
-		draw_menu_row(fb, pitch_pixels, y +  0, "CRT Shader*",    option_bool("crt_shader", 0) ? "On" : "Off", cur_sel == 0);
-		draw_menu_row(fb, pitch_pixels, y + 14, "Smooth Filter*", option_bool("smooth", 0) ? "On" : "Off", cur_sel == 1);
-		draw_menu_row(fb, pitch_pixels, y + 28, "CRT Curvature*", option_bool("crt_curvature", 0) ? "On" : "Off", cur_sel == 2);
-		draw_menu_row(fb, pitch_pixels, y + 42, "VSync Lock*",    host_option("vsync", "auto"), cur_sel == 3);
+		char scale_s[20];
+		if (bmfbf_cfg.screen_scale >= BMFBP_SCREEN_SCALE_MAX)
+			snprintf(scale_s, sizeof(scale_s), "100%% (Full)");
+		else
+			snprintf(scale_s, sizeof(scale_s), "%d%% (-%d%%)",
+			         bmfbf_cfg.screen_scale, 100 - bmfbf_cfg.screen_scale);
+		int y = 30;
+		draw_menu_row(fb, pitch_pixels, y +  0, "Screen Scale",   scale_s, cur_sel == 0);
+		draw_menu_row(fb, pitch_pixels, y + 14, "CRT Shader*",    option_bool("crt_shader", 0) ? "On" : "Off", cur_sel == 1);
+		draw_menu_row(fb, pitch_pixels, y + 28, "Smooth Filter*", option_bool("smooth", 0) ? "On" : "Off", cur_sel == 2);
+		draw_menu_row(fb, pitch_pixels, y + 42, "CRT Curvature*", option_bool("crt_curvature", 0) ? "On" : "Off", cur_sel == 3);
+		draw_menu_row(fb, pitch_pixels, y + 56, "VSync Lock*",    host_option("vsync", "auto"), cur_sel == 4);
 		if (has_res) {
-			draw_menu_row(fb, pitch_pixels, y + 56, "Pi 5 Resolution*", host_option("resolution", "auto"), cur_sel == 4);
-			draw_menu_row(fb, pitch_pixels, y + 70, "Back", "", cur_sel == 5);
+			draw_menu_row(fb, pitch_pixels, y + 70, "Pi 5 Resolution*", host_option("resolution", "auto"), cur_sel == 5);
+			draw_menu_row(fb, pitch_pixels, y + 84, "Back", "", cur_sel == 6);
 		} else {
-			draw_menu_row(fb, pitch_pixels, y + 56, "Back", "", cur_sel == 4);
+			draw_menu_row(fb, pitch_pixels, y + 70, "Back", "", cur_sel == 5);
 		}
-		hint = "Left/Right:Change  *Needs Reboot";
+		draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 138,
+		          "Screen Scale is live (no reboot)", COL_DIM, 36);
+		draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 150,
+		          "Lower below 100% for TV overscan", COL_DIM, 36);
+		if (fbneofullpad_is_loaded()) {
+			if (fbneofullpad_game_config_is_active()) {
+				snprintf(buf, sizeof(buf), "Game Cfg: configs/%.12s.cfg", fbneofullpad_get_rom_name());
+				draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 168, buf, COL_OK, 36);
+			} else {
+				draw_text(fb, pitch_pixels, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 14, 168,
+				          "Game Cfg: Defaults (Save in Main)", COL_DIM, 36);
+			}
+		}
+		hint = "L/R:Change  A:100%  *Needs Reboot";
 	} else if (cur_page == PAGE_AUDIO) {
 		char vol_s[16];
 		snprintf(vol_s, sizeof(vol_s), "%d%%", host_option_int("volume", 100));

@@ -45,6 +45,7 @@ extern "C" {
 #define BMFBP_OVR_PADDLE_ROUTE  (1u << 7)
 #define BMFBP_OVR_PADDLE_RANGE  (1u << 8)
 #define BMFBP_OVR_PADDLE_INVERT (1u << 9)
+#define BMFBP_OVR_SCREEN_SCALE  (1u << 10)
 
 /* Shared value parsers/formatters (used by both global and per-game config) */
 int fbneofullpad_parse_joy_mode(const char *v);
@@ -53,6 +54,7 @@ int fbneofullpad_parse_paddle_route(const char *v);
 const char *fbneofullpad_paddle_route_str(int r);
 int fbneofullpad_parse_paddle_range(const char *v);
 const char *fbneofullpad_paddle_range_str(int r);
+int fbneofullpad_parse_screen_scale(const char *v);
 
 /* Ensures /fbneofullpad/configs exists on the SD card. When newly created on an
  * existing SD card, seeds /fbneofullpad/configs/warlords.cfg (paddle_range=wide)

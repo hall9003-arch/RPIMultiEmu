@@ -48,7 +48,8 @@ struct fbneofullpad_config bmfbf_cfg = {
 	{ BMFBP_GPIO_AUTO, BMFBP_GPIO_AUTO },
 	BMFBP_PADDLE_ROUTE_AUTO,
 	BMFBP_PADDLE_RANGE_NORMAL,
-	0
+	0,
+	BMFBP_SCREEN_SCALE_DEF
 };
 
 static int mock_gpio_joy[2] = { 0, 0 };
@@ -67,6 +68,8 @@ static int mock_game_cfg_active = 0;
 static int mock_game_cfg_save_calls = 0;
 static int mock_game_cfg_reset_calls = 0;
 static int mock_global_cfg_save_calls = 0;
+static int mock_apply_video_scale_calls = 0;
+static double mock_last_view_scale = 1.0;
 
 /* In-memory virtual SD filesystem for testing src/fbneofullpad/gamecfg.cpp */
 struct MockSdEntry {
@@ -106,6 +109,10 @@ const char *fbneofullpad_port_device_desc(int port) {
 void fbneofullpad_apply_controller_modes(void) {
 	fbneofullpad_gpio_auto_reset(0);
 	fbneofullpad_gpio_auto_reset(1);
+}
+void fbneofullpad_apply_video_scale(void) {
+	mock_apply_video_scale_calls++;
+	mock_last_view_scale = (double)bmfbf_cfg.screen_scale / 100.0;
 }
 void fbneofullpad_show_toast(const char *msg) { (void)msg; }
 void fbneofullpad_mark_options_dirty(void) {}
@@ -209,6 +216,10 @@ void host_yield(void) {}
 int host_video_init(int w, int h, uint8_t **p, int *pitch) { (void)w; (void)h; (void)p; (void)pitch; return 0; }
 int host_video_init_rgb565(int w, int h, uint16_t **p, int *pitch) { (void)w; (void)h; (void)p; (void)pitch; return 0; }
 void host_video_set_view(int x, int y, int w, int h, double a) { (void)x; (void)y; (void)w; (void)h; (void)a; }
+void host_video_set_view_scaled(int x, int y, int w, int h, double a, double s) {
+	(void)x; (void)y; (void)w; (void)h; (void)a;
+	mock_last_view_scale = s;
+}
 void host_video_set_palette(int i, uint32_t rgb) { (void)i; (void)rgb; }
 void host_video_update_palette(void) {}
 void host_video_present(int w) { (void)w; }
@@ -625,6 +636,28 @@ static void test_osd_render(void)
 	assert(fbneofullpad_osd_is_test_mode() == 0);
 	fbneofullpad_osd_handle_nav(BMFBP_NAV_BACK);
 
+	/* Main menu (loaded): item 8 = Video & CRT -> row 0 = Screen Scale (live) */
+	bmfbf_cfg.screen_scale = BMFBP_SCREEN_SCALE_DEF;
+	mock_apply_video_scale_calls = 0;
+	for (int i = 0; i < 8; i++)
+		fbneofullpad_osd_handle_nav(BMFBP_NAV_DOWN);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_ACCEPT);
+	fbneofullpad_osd_render(fb, FBNEOFULLPAD_OSD_W);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_LEFT);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_LEFT);
+	assert(bmfbf_cfg.screen_scale == 98);
+	assert(mock_apply_video_scale_calls == 2);
+	assert(mock_last_view_scale > 0.979 && mock_last_view_scale < 0.981);
+	fbneofullpad_osd_render(fb, FBNEOFULLPAD_OSD_W);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_RIGHT);
+	assert(bmfbf_cfg.screen_scale == 99);
+	assert(mock_last_view_scale > 0.989 && mock_last_view_scale < 0.991);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_ACCEPT);
+	assert(bmfbf_cfg.screen_scale == 100);
+	assert(mock_apply_video_scale_calls == 4);
+	assert(mock_last_view_scale > 0.999 && mock_last_view_scale < 1.001);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_BACK);
+
 	/* Main menu (loaded): items 10=Save Game, 11=Reset Game, 12=Save Global */
 	mock_game_cfg_active = 0;
 	mock_game_cfg_save_calls = 0;
@@ -663,8 +696,20 @@ static void test_per_game_configs(void)
 		{ BMFBP_GPIO_AUTO, BMFBP_GPIO_AUTO },
 		BMFBP_PADDLE_ROUTE_AUTO,
 		BMFBP_PADDLE_RANGE_NORMAL,
-		0
+		0,
+		BMFBP_SCREEN_SCALE_DEF
 	};
+
+	/* Screen scale parser accepts percent ints, legacy 0.xx floats, and clamps */
+	assert(fbneofullpad_parse_screen_scale(NULL) == 100);
+	assert(fbneofullpad_parse_screen_scale("") == 100);
+	assert(fbneofullpad_parse_screen_scale("abc") == 100);
+	assert(fbneofullpad_parse_screen_scale("94") == 94);
+	assert(fbneofullpad_parse_screen_scale("0.94") == 94);
+	assert(fbneofullpad_parse_screen_scale("1.0") == 100);
+	assert(fbneofullpad_parse_screen_scale("50") == BMFBP_SCREEN_SCALE_MIN);
+	assert(fbneofullpad_parse_screen_scale("0.50") == BMFBP_SCREEN_SCALE_MIN);
+	assert(fbneofullpad_parse_screen_scale("120") == BMFBP_SCREEN_SCALE_MAX);
 
 	/* First-time /fbneofullpad/configs init creates dir and seeds warlords.cfg (wide) */
 	fbneofullpad_gamecfg_init_dir();
@@ -680,10 +725,12 @@ static void test_per_game_configs(void)
 	assert(active_cfg.analog_speed == 100);
 	assert(active_cfg.paddle_invert == 0);
 	assert(active_cfg.joy_mode[0] == BMFBP_GPIO_AUTO);
+	assert(active_cfg.screen_scale == 100);
 
 	/* Game without a config file inherits exact global defaults */
 	assert(fbneofullpad_gamecfg_load("arkanoid", &global_cfg, &active_cfg, &ovr_mask) == 0);
 	assert(active_cfg.paddle_range == BMFBP_PADDLE_RANGE_NORMAL);
+	assert(active_cfg.screen_scale == 100);
 	assert(ovr_mask == 0);
 
 	/* Save a full custom per-game config for tempest and verify round-trip */
@@ -698,6 +745,7 @@ static void test_per_game_configs(void)
 	custom.paddle_route = BMFBP_PADDLE_ROUTE_ANALOG;
 	custom.paddle_range = BMFBP_PADDLE_RANGE_TIGHT;
 	custom.paddle_invert = 1;
+	custom.screen_scale = 92;
 	assert(fbneofullpad_gamecfg_save("tempest", &custom) == 1);
 	assert(fbneofullpad_gamecfg_exists("tempest") == 1);
 
@@ -712,7 +760,17 @@ static void test_per_game_configs(void)
 	assert(active_cfg.paddle_route == BMFBP_PADDLE_ROUTE_ANALOG);
 	assert(active_cfg.paddle_range == BMFBP_PADDLE_RANGE_TIGHT);
 	assert(active_cfg.paddle_invert == 1);
-	assert(ovr_mask == 0x3FFu);
+	assert(active_cfg.screen_scale == 92);
+	assert(ovr_mask == 0x7FFu);
+
+	/* Partial per-game file using float scale alias overrides only screen_scale */
+	static const char scale_only[] = "scale=0.93\r\n";
+	assert(sd_write_file("/fbneofullpad/configs/centiped.cfg",
+	                     scale_only, (int)(sizeof(scale_only) - 1)) == SD_OK);
+	assert(fbneofullpad_gamecfg_load("centiped", &global_cfg, &active_cfg, &ovr_mask) == 1);
+	assert(active_cfg.screen_scale == 93);
+	assert(ovr_mask == BMFBP_OVR_SCREEN_SCALE);
+	assert(active_cfg.paddle_range == BMFBP_PADDLE_RANGE_NORMAL);
 
 	/* Deleting warlords.cfg restores defaults and init_dir does NOT re-seed it */
 	assert(fbneofullpad_gamecfg_delete("warlords") == 1);
