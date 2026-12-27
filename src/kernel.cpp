@@ -1195,6 +1195,14 @@ void CKernel::VideoSetView(int x, int y, int w, int h, double aspect) {
   mVideo.SetView(x, y, w, h, aspect, mOptions.GetDouble("scale", 1.0));
 }
 
+void CKernel::VideoSetViewScaled(int x, int y, int w, int h, double aspect,
+                                 double scale) {
+  if (scale <= 0.0) {
+    scale = mOptions.GetDouble("scale", 1.0);
+  }
+  mVideo.SetView(x, y, w, h, aspect, scale);
+}
+
 void CKernel::VideoSetPalette(int index, uint32_t rgb) {
   mVideo.SetPalette(index, rgb);
 }
@@ -1392,6 +1400,11 @@ int host_video_init_rgb565(int width, int height, uint16_t **pixels,
 
 void host_video_set_view(int x, int y, int w, int h, double aspect) {
   CKernel::Get()->VideoSetView(x, y, w, h, aspect);
+}
+
+void host_video_set_view_scaled(int x, int y, int w, int h, double aspect,
+                                double scale) {
+  CKernel::Get()->VideoSetViewScaled(x, y, w, h, aspect, scale);
 }
 
 void host_video_set_palette(int index, uint32_t rgb) {

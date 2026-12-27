@@ -52,7 +52,8 @@ struct fbneofullpad_config bmfbf_cfg = {
 	{ BMFBP_GPIO_AUTO, BMFBP_GPIO_AUTO }, /* joy_mode[0..1] */
 	BMFBP_PADDLE_ROUTE_AUTO,              /* paddle_route */
 	BMFBP_PADDLE_RANGE_NORMAL,            /* paddle_range */
-	0                                     /* paddle_invert */
+	0,                                    /* paddle_invert */
+	BMFBP_SCREEN_SCALE_DEF                /* screen_scale (100%) */
 };
 
 /* Global defaults (from cmdline-fbneofullpad.txt + SD:/fbneofullpad.cfg) and
@@ -500,6 +501,14 @@ static bool fbneofullpad_environ_cb(unsigned cmd, void *data)
 	}
 }
 
+static double current_video_scale(void)
+{
+	int sc = bmfbf_cfg.screen_scale;
+	if (sc < BMFBP_SCREEN_SCALE_MIN) sc = BMFBP_SCREEN_SCALE_MIN;
+	if (sc > BMFBP_SCREEN_SCALE_MAX) sc = BMFBP_SCREEN_SCALE_MAX;
+	return (double)sc / 100.0;
+}
+
 static unsigned effective_rotation(void)
 {
 	if (core_rotation == 1 || core_rotation == 3) {
@@ -611,7 +620,7 @@ static void fbneofullpad_video_cb(const void *data, unsigned width, unsigned hei
 		if (rot == 0 && view_aspect > 0.5 && view_aspect < 2.8)
 			asp = view_aspect;
 		if (!osd_view_active)
-			host_video_set_view(0, 0, view_w, view_h, asp);
+			host_video_set_view_scaled(0, 0, view_w, view_h, asp, current_video_scale());
 	}
 
 	if (toast_msg[0] && host_time() < toast_until) {
@@ -705,6 +714,12 @@ static void config_load(void)
 	global_cfg.paddle_route  = fbneofullpad_parse_paddle_route(host_option("paddle_mode", "auto"));
 	global_cfg.paddle_range  = fbneofullpad_parse_paddle_range(host_option("paddle_range", "authentic"));
 	global_cfg.paddle_invert = host_option_int("paddle_invert", 0) ? 1 : 0;
+	{
+		const char *scale_opt = host_option("screen_scale", NULL);
+		if (!scale_opt || !*scale_opt)
+			scale_opt = host_option("scale", "100");
+		global_cfg.screen_scale = fbneofullpad_parse_screen_scale(scale_opt);
+	}
 
 	bmfbf_cfg = global_cfg;
 	game_cfg_active = 0;
@@ -731,6 +746,8 @@ static int write_global_cfg_to_host(const struct fbneofullpad_config *cfg)
 	host_option_set("paddle_mode", fbneofullpad_paddle_route_str(cfg->paddle_route));
 	host_option_set("paddle_range", fbneofullpad_paddle_range_str(cfg->paddle_range));
 	host_option_set("paddle_invert", cfg->paddle_invert ? "1" : "0");
+	snprintf(buf, sizeof(buf), "%d", cfg->screen_scale);
+	host_option_set("screen_scale", buf);
 	return host_options_save();
 }
 
@@ -772,6 +789,8 @@ int fbneofullpad_config_save_global(void)
 			global_cfg.paddle_range = bmfbf_cfg.paddle_range;
 		if (!(game_cfg_override_mask & BMFBP_OVR_PADDLE_INVERT))
 			global_cfg.paddle_invert = bmfbf_cfg.paddle_invert;
+		if (!(game_cfg_override_mask & BMFBP_OVR_SCREEN_SCALE))
+			global_cfg.screen_scale = bmfbf_cfg.screen_scale;
 		global_cfg.state_slot = bmfbf_cfg.state_slot;
 	}
 	return write_global_cfg_to_host(&global_cfg);
@@ -794,7 +813,7 @@ int fbneofullpad_game_config_save(void)
 		BMFBP_OVR_ANALOG_SPEED | BMFBP_OVR_SWAP_PORTS |
 		BMFBP_OVR_JOY1 | BMFBP_OVR_JOY2 |
 		BMFBP_OVR_PADDLE_ROUTE | BMFBP_OVR_PADDLE_RANGE |
-		BMFBP_OVR_PADDLE_INVERT;
+		BMFBP_OVR_PADDLE_INVERT | BMFBP_OVR_SCREEN_SCALE;
 	return 1;
 }
 
@@ -810,6 +829,7 @@ int fbneofullpad_game_config_reset(void)
 	game_cfg_active = 0;
 	game_cfg_override_mask = 0;
 	fbneofullpad_apply_controller_modes();
+	fbneofullpad_apply_video_scale();
 	fbneofullpad_mark_options_dirty();
 	return 1;
 }
@@ -827,19 +847,26 @@ void fbneofullpad_mark_options_dirty(void)
 	view_dirty = 1;
 }
 
-void fbneofullpad_set_osd_mode(int active)
+void fbneofullpad_apply_video_scale(void)
 {
-	osd_view_active = active;
-	if (active) {
-		host_video_set_view(0, 0, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H, 4.0 / 3.0);
+	view_dirty = 1;
+	double sc = current_video_scale();
+	if (osd_view_active) {
+		host_video_set_view_scaled(0, 0, FBNEOFULLPAD_OSD_W, FBNEOFULLPAD_OSD_H,
+		                           4.0 / 3.0, sc);
 	} else {
-		view_dirty = 1;
 		unsigned rot = effective_rotation();
 		double asp = (rot == 1 || rot == 3) ? (3.0 / 4.0) : (4.0 / 3.0);
 		if (rot == 0 && view_aspect > 0.5 && view_aspect < 2.8)
 			asp = view_aspect;
-		host_video_set_view(0, 0, view_w, view_h, asp);
+		host_video_set_view_scaled(0, 0, view_w, view_h, asp, sc);
 	}
+}
+
+void fbneofullpad_set_osd_mode(int active)
+{
+	osd_view_active = active;
+	fbneofullpad_apply_video_scale();
 }
 
 int fbneofullpad_is_loaded(void)

@@ -81,6 +81,26 @@ const char *fbneofullpad_paddle_range_str(int r)
 	return "authentic";
 }
 
+int fbneofullpad_parse_screen_scale(const char *v)
+{
+	if (!v || !*v)
+		return BMFBP_SCREEN_SCALE_DEF;
+	char *end = NULL;
+	double d = strtod(v, &end);
+	if (end == v)
+		return BMFBP_SCREEN_SCALE_DEF;
+	int pct;
+	if (d > 0.0 && d <= 1.5)
+		pct = (int)(d * 100.0 + 0.5);
+	else
+		pct = (int)(d + (d >= 0.0 ? 0.5 : -0.5));
+	if (pct < BMFBP_SCREEN_SCALE_MIN)
+		pct = BMFBP_SCREEN_SCALE_MIN;
+	if (pct > BMFBP_SCREEN_SCALE_MAX)
+		pct = BMFBP_SCREEN_SCALE_MAX;
+	return pct;
+}
+
 static int parse_bool_val(const char *v)
 {
 	if (!v || !*v)
@@ -220,6 +240,9 @@ static void apply_kv(const char *key, const char *val,
 	} else if (strcasecmp(key, "paddle_invert") == 0) {
 		cfg->paddle_invert = parse_bool_val(val);
 		*mask |= BMFBP_OVR_PADDLE_INVERT;
+	} else if (strcasecmp(key, "screen_scale") == 0 || strcasecmp(key, "scale") == 0) {
+		cfg->screen_scale = fbneofullpad_parse_screen_scale(val);
+		*mask |= BMFBP_OVR_SCREEN_SCALE;
 	}
 }
 
@@ -298,7 +321,8 @@ int fbneofullpad_gamecfg_save(const char *rom_name,
 		"joy2_mode=%s\r\n"
 		"paddle_mode=%s\r\n"
 		"paddle_range=%s\r\n"
-		"paddle_invert=%d\r\n",
+		"paddle_invert=%d\r\n"
+		"screen_scale=%d\r\n",
 		rom_name,
 		cfg->tate_mode,
 		cfg->neogeo_mode,
@@ -309,7 +333,8 @@ int fbneofullpad_gamecfg_save(const char *rom_name,
 		fbneofullpad_joy_mode_str(cfg->joy_mode[1]),
 		fbneofullpad_paddle_route_str(cfg->paddle_route),
 		fbneofullpad_paddle_range_str(cfg->paddle_range),
-		cfg->paddle_invert ? 1 : 0);
+		cfg->paddle_invert ? 1 : 0,
+		cfg->screen_scale);
 
 	if (n <= 0 || (size_t)n >= sizeof(buf))
 		return 0;

@@ -95,6 +95,7 @@ public:
   bool DisplayMatchRate(double fps);
   bool DisplayResolutionChoice(void);
   void VideoSetView(int x, int y, int w, int h, double aspect);
+  void VideoSetViewScaled(int x, int y, int w, int h, double aspect, double scale);
   void VideoSetPalette(int index, uint32_t rgb);
   void VideoUpdatePalette(void);
   void VideoPresent(int wait_vsync);

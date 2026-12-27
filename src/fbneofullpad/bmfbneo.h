@@ -62,6 +62,11 @@ extern "C" {
 #define BMFBP_PADDLE_RANGE_WIDE   1 /* wide:      1.35x / faster sweep */
 #define BMFBP_PADDLE_RANGE_TIGHT  2 /* tight:     0.75x / finer precision */
 
+/* Vertical screen scale / TV overscan compensation percent (70..100%) */
+#define BMFBP_SCREEN_SCALE_MIN 70
+#define BMFBP_SCREEN_SCALE_MAX 100
+#define BMFBP_SCREEN_SCALE_DEF 100
+
 struct fbneofullpad_config {
 	int tate_mode;
 	int neogeo_mode;
@@ -73,6 +78,7 @@ struct fbneofullpad_config {
 	int paddle_route;   /* BMFBP_PADDLE_ROUTE_* */
 	int paddle_range;   /* BMFBP_PADDLE_RANGE_* */
 	int paddle_invert;  /* 0 = Normal (CW=Right), 1 = Inverted */
+	int screen_scale;   /* Screen scale / overscan percent: 70..100 */
 };
 
 extern struct fbneofullpad_config bmfbf_cfg;
@@ -88,6 +94,7 @@ const char *fbneofullpad_get_rom_name(void);
 void fbneofullpad_get_status(char *buf, int len);
 const char *fbneofullpad_port_device_desc(int port);
 void fbneofullpad_apply_controller_modes(void);
+void fbneofullpad_apply_video_scale(void);
 void fbneofullpad_show_toast(const char *msg);
 void fbneofullpad_mark_options_dirty(void);
 void fbneofullpad_set_osd_mode(int active);
