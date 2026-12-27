@@ -13,10 +13,9 @@ otg_mode=1
 ```
 
 With the default `usb_otg=auto`:
-- **All 6 USB ports (4 rear + 2 front)** work together with full hot-plug support out of the box in the **Boot Menu**, **BM7800**, **BM800Pad**, **BMColeco**, **BM2600Pad**, and **FBNeoFullPad**.
+- **All 6 USB ports (4 rear + 2 front)** work together with full hot-plug support out of the box in the **Boot Menu** and **all 6 emulators** (**BM7800**, **BM800Pad**, **BMC64**, **BMColeco**, **BM2600Pad**, and **FBNeoFullPad**).
 - Leaving `otg_mode=1` enabled is safe on a bare Raspberry Pi 4 without a DeskPi Lite case.
-- To disable the internal USB-C xHCI controller, comment out `otg_mode=1` in `config.txt` or add `usb_otg=0` to `cmdline*.txt` / `*.cfg`.
-- *Note on BMC64:* `bmc64-rpi4.img` is staged from the upstream `randyrossi/bmc64` release binary, which uses stock Circle (4 rear USB-A ports only). All 5 other emulators and the Boot Menu support all 6 ports.
+- To disable the internal USB-C xHCI controller, comment out `otg_mode=1` in `config.txt` (or add `usb_otg=0` to `cmdline*.txt` / `*.cfg` for in-repo emulators & BM800Pad).
 
 ## Display & Exact Refresh Rate
 

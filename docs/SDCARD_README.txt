@@ -14,10 +14,9 @@ GeeekPi DeskPi Lite Front USB 2.0 Ports
 ---------------------------------------
 config.txt and tryboot.txt enable otg_mode=1 by default so the 2 front USB 2.0
 ports on the GeeekPi DeskPi Lite (DP-0009) case work alongside the 4 rear USB-A
-ports (6 ports total, hot-pluggable) in the Boot Menu, BM7800, BM800Pad,
-BMColeco, BM2600Pad, and FBNeoFullPad. (Safe on a bare Pi 4; comment out
-otg_mode=1 in config.txt or add usb_otg=0 to cmdline*.txt to disable. Note:
-upstream BMC64 uses the 4 rear USB-A ports only.)
+ports (6 ports total, hot-pluggable) in the Boot Menu and all 6 emulators
+(BM7800, BM800Pad, BMC64, BMColeco, BM2600Pad, and FBNeoFullPad). (Safe on a
+bare Pi 4; comment out otg_mode=1 in config.txt to disable.)
 
 Per-System Subdirectory Layout
 ------------------------------

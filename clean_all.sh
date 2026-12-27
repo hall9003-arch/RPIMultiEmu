@@ -28,7 +28,7 @@ then
 fi
 if [ "$KEEP_SDCARD" -eq 1 ]
 then
-    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name kernels ! -name bm800pad -exec rm -rf {} + 2>/dev/null
+    find build -mindepth 1 -maxdepth 1 ! -name sdcard ! -name kernels ! -name bm800pad ! -name bmc64 -exec rm -rf {} + 2>/dev/null
 else
     rm -rf build
 fi

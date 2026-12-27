@@ -17,15 +17,16 @@ sudo apt-get install -y build-essential texinfo git curl wget xz-utils imagemagi
 # Run PC unit tests, build all 5 in-repo Pi 4 kernels (BM7800, Boot Menu,
 # BMColeco, BM2600Pad, FBNeoFullPad) + armstub8-rpi4.bin with GeeekPi DeskPi Lite
 # dual-xHCI front USB support, build BM800Pad (bm800rpi4) from hall9003-arch/BM800Pad
-# (main branch), fetch BMC64, verify, and stage build/sdcard/
+# (main branch) and BMC64 C64 (patched with dual-xHCI) from randyrossi/bmc64,
+# verify, and stage build/sdcard/
 ./build_sdcard.sh
 
-# Or build BM800Pad (bm800rpi4) independently into build/bm800pad/:
+# Or build BM800Pad / BMC64 independently into build/bm800pad/ and build/bmc64/:
 ./build_bm800pad.sh
+./build_bmc64.sh
 
-# Or pass a pre-built BM800Pad directory or zip:
-./build_sdcard.sh --bm800pad-dir /path/to/bm800pad-sdcard
-./build_sdcard.sh --bm800pad-zip /path/to/bm800pad.zip
+# Or pass pre-built BM800Pad / BMC64 directories or zips:
+./build_sdcard.sh --bm800pad-dir /path/to/bm800pad-sdcard --bmc64-dir /path/to/bmc64
 ```
 
 Copy everything inside `build/sdcard/` to the root of a FAT32-formatted SD card.
@@ -60,5 +61,5 @@ tools/pi4scaler/run_tests.sh
 
 ## Building via GitHub Actions (No Local Linux Required)
 
-Push this repository to GitHub. The workflow in `.github/workflows/build.yml` runs all PC tests, compiles all 5 in-repo Raspberry Pi 4 kernels + `armstub8-rpi4.bin`, builds `BM800Pad` (`main` branch, `bm800rpi4`) for Pi 4, assembles and verifies the 6-system SD card layout, and publishes the downloadable artifact:
+Push this repository to GitHub. The workflow in `.github/workflows/build.yml` runs all PC tests, compiles all 5 in-repo Raspberry Pi 4 kernels + `armstub8-rpi4.bin`, builds `BM800Pad` (`main` branch, `bm800rpi4`) and `BMC64` (`v5.7.0`, patched with dual-xHCI) for Pi 4, assembles and verifies the 6-system SD card layout, and publishes the downloadable artifact:
 - **`rpimultiemu-pi4`** — RPIMultiEmu 6-system Bare-Metal Multi-Boot SD card for Raspberry Pi 4 (`BM7800` + `BM800Pad` + `BMC64` + `BMColeco` + `BM2600Pad` + `FBNeoFullPad`) with GeeekPi DeskPi Lite front USB support

@@ -12,7 +12,7 @@ Combine **6 bare-metal retro emulators** onto a single **Raspberry Pi 4** (Pi 4 
 
 1. **Atari 7800 ProSystem (`BM7800`)** — ProSystem + BupChip (`bm7800-rpi4.img`) -> `/atari7800/{bios,roms,states}`
 2. **Atari 800XL / XE / 5200 ([BM800Pad](https://github.com/hall9003-arch/BM800Pad))** — atari800 + AltirraOS with NTSC default, DeskPi Lite dual-xHCI front USB, & GPIO joystick/paddle auto-detection (`bm800pad-rpi4.img`, built from `hall9003-arch/BM800Pad` `main` `bm800rpi4` and configured with `gpio_joysticks=1 joy1_mode=auto joy2_mode=auto root=/atari800`) -> `/atari800/{ROM,disks,programs,carts,tapes,states}`
-3. **Commodore 64 ([BMC64](https://github.com/randyrossi/bmc64))** — VICE bare-metal (`bmc64-rpi4.img`, configured via `settings.txt` `dir_convention=1`) -> `/C64/{bios,disks,carts,tapes,prg,snapshots}` (place `kernal`, `basic`, `chargen`, and recommended `d1541II` — or VICE 3.x `.bin` names — in `/C64/bios/`; the Boot Menu automatically syncs them for BMC64)
+3. **Commodore 64 ([BMC64](https://github.com/randyrossi/bmc64))** — VICE bare-metal (`bmc64-rpi4.img`, built from source with Pi 4 dual-xHCI front USB support via `./build_bmc64.sh` and configured via `settings.txt` `dir_convention=1`) -> `/C64/{bios,disks,carts,tapes,prg,snapshots}` (place `kernal`, `basic`, `chargen`, and recommended `d1541II` — or VICE 3.x `.bin` names — in `/C64/bios/`; the Boot Menu automatically syncs them for BMC64)
 4. **ColecoVision (`BMColeco`)** — **[Gearcoleco](https://github.com/drhelius/Gearcoleco)** Z80 + TMS9918A/F18A + SN76489/SGM (`bmcoleco-rpi4.img`) with KMS exact refresh lock, V3D 4.2 CRT shaders, virtual keypad, and USB mouse spinner -> `/coleco/{bios,roms,states}`
 5. **Atari 2600 VCS (`BM2600Pad`)** — **[Stella](https://stella-emu.github.io/)** 6507 + TIA + ARM7TDMI Thumbulator (`bm2600pad-rpi4.img`, configured with `gpio_joysticks=1 joy1_mode=auto joy2_mode=auto`) with native **BM800Pad-compatible DE-9 GPIO joysticks & Waveshare RP2040-Zero UART4 4-paddle support**, hot-plug joystick/paddle auto-detection, live Controller & Paddle Test OSD, KMS VSync lock, V3D 4.2 CRT shaders, DC-blocked DRC audio, USB mouse paddle fallback, console switches, and `.a26`/`.bin`/`.rom`/`.zip` support -> `/atari2600/{roms,states}` (no BIOS required)
 6. **FinalBurn Neo Full + Paddles (`FBNeoFullPad`)** — **[FinalBurn Neo](https://github.com/libretro/FBNeo)** full libretro build (`fbneofullpad-rpi4.img`, compiled with `Makefile.all` and configured with `gpio_joysticks=1 joy1_mode=auto joy2_mode=auto`) supporting the complete FBNeo romset (all Arcade boards plus Mega Drive/Genesis/32X/Sega CD, NES/FDS, SNES, Game Boy Advance, PC Engine/TG16/SuperGrafx/CD, Master System/Game Gear/SG-1000, ColecoVision, MSX1, ZX Spectrum, Fairchild Channel F, Bally Astrocade, Atari 2600, Neo Geo Pocket, and Neo Geo CD via `.zip`/`.7z`/`.chd`/`.cue`/`.ccd`/`.m3u`), with native **BM800Pad/BM2600Pad-compatible DE-9 GPIO joysticks & Waveshare RP2040-Zero UART4 4-player paddles**, hot-plug auto-detection, dynamic FBNeo `Mouse (ball only)` / `Classic` port switching, full 4-player USB gamepads (with dual analog sticks), live Controller & 4-Paddle Test OSD, TATE rotation, 16-bit RGB565 V3D 4.2 CRT shaders, and **per-game configs** (`/fbneofullpad/configs/<romname>.cfg`, pre-seeded with `warlords.cfg`) -> `/fbneofullpad/{bios,roms,states,saves,configs}`
@@ -20,7 +20,7 @@ Combine **6 bare-metal retro emulators** onto a single **Raspberry Pi 4** (Pi 4 
 - Normal power-on boots `bootmenu-rpi4.img` on Raspberry Pi 4 (with `armstub8-rpi4.bin` and `otg_mode=1`).
 - Choose any system via keyboard (`1`–`6` or arrows + Enter), USB gamepad (on any of the 4 rear or 2 front DeskPi Lite USB ports), or GPIO Port 1 joystick (with an optional auto-boot countdown saved in `bootmenu.cfg`).
 - Uses Raspberry Pi 4 native one-shot **`tryboot`** (`0x00038064` + `tryboot.txt`) for a 100% clean bare-metal reset into the selected emulator. Selecting **Reboot** in any emulator automatically returns to the Boot Menu.
-- Build locally with `./build_sdcard.sh` (automatically builds **BM800Pad** `bm800rpi4` from source via `./build_bm800pad.sh`, or pass `--bm800pad-dir` / `--bm800pad-zip`), or download the **`rpimultiemu-pi4`** artifact from GitHub Actions.
+- Build locally with `./build_sdcard.sh` (automatically builds **BM800Pad** `bm800rpi4` via `./build_bm800pad.sh` and **BMC64** dual-xHCI via `./build_bmc64.sh`, or pass `--bm800pad-dir`/`--bmc64-dir`), or download the **`rpimultiemu-pi4`** artifact from GitHub Actions.
 
 ---
 
@@ -28,7 +28,7 @@ Combine **6 bare-metal retro emulators** onto a single **Raspberry Pi 4** (Pi 4 
 
 - **Raspberry Pi 4 Native 64-bit Bare Metal + GeeekPi DeskPi Lite Front USB**
   - Dedicated Pi 4 B / Pi 400 64-bit bare-metal kernels with Circle's `armstub8-rpi4.bin`.
-  - Simultaneous **dual xHCI USB host controllers** (`src/patches/circle_pi4_dual_xhci_patch.diff` + `otg_mode=1` in `config.txt` / `tryboot.txt`): runs both the VL805 PCIe xHCI controller (4 rear USB-A ports) and the BCM2711 internal USB-C xHCI controller (2 front USB 2.0 ports on the **GeeekPi DeskPi Lite DP-0009** case) with hot-plug support across the Boot Menu, BM7800, BM800Pad, BMColeco, BM2600Pad, and FBNeoFullPad.
+  - Simultaneous **dual xHCI USB host controllers** (`src/patches/circle_pi4_dual_xhci_patch.diff` + `otg_mode=1` in `config.txt` / `tryboot.txt`): runs both the VL805 PCIe xHCI controller (4 rear USB-A ports) and the BCM2711 internal USB-C xHCI controller (2 front USB 2.0 ports on the **GeeekPi DeskPi Lite DP-0009** case) with hot-plug support across the Boot Menu and all 6 emulators (`BM7800`, `BM800Pad`, `BMC64`, `BMColeco`, `BM2600Pad`, and `FBNeoFullPad`).
 - **Exact Refresh-Rate Lock (Zero Stutter)**
   - Direct bare-metal KMS/HVS HDMI driver (`src/kms/pi4/`) sets the display refresh rate to match authentic console timing (e.g., **59.92 Hz NTSC** / **49.86 Hz PAL** for Atari 7800).
   - VSync-locked frame pacing with DC-blocked, drift-compensated 48 kHz HDMI/headphone audio resampling.
@@ -82,7 +82,7 @@ Copy the contents of `build/sdcard/` (produced by `./build_sdcard.sh` or downloa
 See [docs/BUILDING.md](docs/BUILDING.md) for full details.
 
 ```bash
-# Run PC unit tests, build all Pi 4 kernels + BM800Pad, fetch BMC64,
+# Run PC unit tests, build all Pi 4 kernels + BM800Pad + BMC64 (all with dual-xHCI),
 # and stage the complete 6-system SD card in build/sdcard/
 ./build_sdcard.sh
 

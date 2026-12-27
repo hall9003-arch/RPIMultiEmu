@@ -2,7 +2,7 @@
 
 ## Unreleased (rpi4 branch)
 - Dedicated **Raspberry Pi 4 (`rpi4`)** branch of the 6-system **RPIMultiEmu** suite (`bootmenu-rpi4.img`, `bm7800-rpi4.img`, `bm800pad-rpi4.img`, `bmc64-rpi4.img`, `bmcoleco-rpi4.img`, `bm2600pad-rpi4.img`, `fbneofullpad-rpi4.img`, plus `armstub8-rpi4.bin` and Pi 4 firmware).
-- Added **GeeekPi DeskPi Lite (`DP-0009`) 2 front USB 2.0 port** support using the exact same dual-xHCI architecture as `BM800Pad` (`bm800rpi4`): `src/patches/circle_pi4_dual_xhci_patch.diff`, simultaneous external PCIe/VL805 xHCI + internal BCM2711 USB-C xHCI initialization with hot-plug in both the Boot Menu and all in-repo emulators, `otg_mode=1` enabled by default in `config.txt` and `tryboot.txt`, and `BM800Pad` built from `main` (`bm800rpi4`).
+- Added **GeeekPi DeskPi Lite (`DP-0009`) 2 front USB 2.0 port** support using the exact same dual-xHCI architecture as `BM800Pad` (`bm800rpi4`): `src/patches/circle_pi4_dual_xhci_patch.diff`, simultaneous external PCIe/VL805 xHCI + internal BCM2711 USB-C xHCI initialization with hot-plug in the Boot Menu, all in-repo emulators, `BM800Pad` (`main` `bm800rpi4`), and source-built `BMC64` (`build_bmc64.sh` + `src/patches/bmc64_pi4_dual_xhci_patch.diff`), with `otg_mode=1` enabled by default in `config.txt` and `tryboot.txt`.
 - Enabled Raspberry Pi 4 **UART4** (GPIO 8/9, `init_uart_clock=48000000`) RP2040-Zero 4-paddle bridge support with UART clock guard and immediate startup log flushing across `BM2600Pad` and `FBNeoFullPad`.
 
 ## Unreleased (main / Pi 5)
