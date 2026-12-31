@@ -69,15 +69,12 @@ int fbneofullpad_parse_paddle_range(const char *v)
 	if (!v) return BMFBP_PADDLE_RANGE_NORMAL;
 	if (strcasecmp(v, "wide") == 0 || strcasecmp(v, "fast") == 0)
 		return BMFBP_PADDLE_RANGE_WIDE;
-	if (strcasecmp(v, "tight") == 0 || strcasecmp(v, "fine") == 0)
-		return BMFBP_PADDLE_RANGE_TIGHT;
 	return BMFBP_PADDLE_RANGE_NORMAL;
 }
 
 const char *fbneofullpad_paddle_range_str(int r)
 {
-	if (r == BMFBP_PADDLE_RANGE_WIDE)  return "wide";
-	if (r == BMFBP_PADDLE_RANGE_TIGHT) return "tight";
+	if (r == BMFBP_PADDLE_RANGE_WIDE) return "wide";
 	return "authentic";
 }
 
