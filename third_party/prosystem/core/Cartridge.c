@@ -20,8 +20,9 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  * ----------------------------------------------------------------------------
- * Cartridge.c (enhanced for BM7800: stdio I/O, A78 v3/v4 headers,
- *              SuperGame 256K/512K, Bankset ROMs, and XM 128K banked RAM)
+ * Cartridge.c (modified 2026 by hall9003-arch for BM7800 / RPIMultiEmu:
+ *              stdio I/O, A78 v3/v4 headers, SuperGame 256K/512K, Bankset ROMs,
+ *              and XM 128K banked RAM)
  * ----------------------------------------------------------------------------
  */
 #include "Cartridge.h"

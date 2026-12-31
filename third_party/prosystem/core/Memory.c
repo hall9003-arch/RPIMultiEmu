@@ -20,8 +20,8 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  * ----------------------------------------------------------------------------
- * Memory.c (enhanced for BM7800: Bankset MARIA ROM, XM 128KB banked RAM,
- *           POKEY RANDOM register)
+ * Memory.c (modified 2026 by hall9003-arch for BM7800 / RPIMultiEmu:
+ *           Bankset MARIA ROM, XM 128KB banked RAM, POKEY RANDOM register)
  * ----------------------------------------------------------------------------
  */
 #include <stdlib.h>

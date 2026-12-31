@@ -1,0 +1,27 @@
+BMC64 & VICE (Commodore 64 Bare-Metal Emulator)
+===============================================
+
+BMC64
+-----
+Copyright (C) Randy Rossi and contributors
+Upstream: https://github.com/randyrossi/bmc64 (built from tag v5.7.0)
+
+BMC64 is licensed under the GNU General Public License version 3 or later
+(see /LICENSE.txt), with Circle-derived kernel template files under the
+Apache License 2.0 (see Apache-2.0.txt).
+
+Modifications for RPIMultiEmu (Raspberry Pi 5, 2026):
+  bmc64-rpi5.img is compiled from randyrossi/bmc64 (v5.7.0) with RPIMultiEmu's
+  Raspberry Pi 5 BCM2712 DWC2 USB-C OTG host patches applied (enabling the
+  USB-C OTG port alongside the 4 RP1 USB-A ports):
+    - src/patches/bmc64_pi5_usb_otg_patch.diff
+    - src/patches/circle_pi5_usb_otg_patch.diff
+    - build_bmc64.sh
+  Complete corresponding source for these patches is available at:
+    https://github.com/hall9003-arch/RPIMultiEmu (branch: main)
+
+VICE (Versatile Commodore Emulator)
+-----------------------------------
+BMC64 incorporates VICE by the VICE Team (https://vice-emu.sourceforge.io/).
+VICE is free software licensed under the GNU General Public License version 2
+or later (see GPL-2.0.txt and /LICENSE.txt).

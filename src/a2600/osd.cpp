@@ -2,7 +2,8 @@
  * osd.cpp - on-screen menu, ROM browser, and live Controller/Paddle Test for BM2600Pad.
  *
  * BM2600Pad - Bare-metal Atari 2600 emulator with GPIO joysticks & 4 paddles
- * for Raspberry Pi 5 (Pi 5, Pi 500, Pi 500+) in RPIMultiEmu.
+ * for Raspberry Pi 4 & 5 in RPIMultiEmu.
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

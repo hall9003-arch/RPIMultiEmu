@@ -1,8 +1,10 @@
 /*
  * platform.cpp - FBNeoFullPad bare-metal libretro host for Full FinalBurn Neo
- * (Complete Romset: Arcade + Consoles & Home Computers) with RPi 5 GPIO
- * Dual DE-9 joysticks, RP2040-Zero UART3 4-player paddles, per-game configs,
- * and 4 USB gamepads in RPIMultiEmu.
+ * (Complete Romset: Arcade + Consoles & Home Computers) with RPi 4 / RPi 5 GPIO
+ * Dual DE-9 joysticks, RP2040-Zero UART3/UART4 4-player paddles, per-game
+ * configs, and 4 USB gamepads in RPIMultiEmu.
+ *
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
  *
  * This port layer is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

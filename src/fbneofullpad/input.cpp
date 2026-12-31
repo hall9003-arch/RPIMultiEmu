@@ -3,9 +3,28 @@
  *   - Full 4-player USB gamepads (D-Pad, dual analog sticks, 6-button + L2/R2/L3/R3)
  *   - USB keyboards (P1 controls + P1/P2/P3/P4 Coin/Start + F1/F2/F3/F7/F8 hotkeys)
  *   - USB mice (relative X/Y + L/R/M buttons; fallback when GPIO Paddle 0 inactive)
- *   - RPi 5 GPIO Dual DE-9 Joysticks (BM800Pad/BM2600Pad pinout + optional Fire 2)
- *   - RP2040-Zero UART3 4-Player Paddles (POT0..POT3 -> Players 1..4) with
+ *   - RPi 4 / RPi 5 GPIO Dual DE-9 Joysticks (BM800Pad/BM2600Pad pinout + optional Fire 2)
+ *   - RP2040-Zero UART3/UART4 4-Player Paddles (POT0..POT3 -> Players 1..4) with
  *     BM800Pad/BM2600Pad hot-plug Joystick/Paddle Auto-Detection!
+ *
+ * RPIMultiEmu - Bare-metal multi-system retro emulator for Raspberry Pi
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
+ *
+ * This port layer is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Note: The FinalBurn Neo core itself is subject to its own non-commercial
+ * license (see sdcard/licenses/FBNeo.txt).
  *
  * Hardware pin mapping (exact BM800Pad / BM2600Pad Dual DE-9 wiring):
  *   DE-9 Port 1 (J1):
