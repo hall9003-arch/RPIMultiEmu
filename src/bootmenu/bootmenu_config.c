@@ -204,6 +204,7 @@ int bm_bootmenu_format_tryboot(enum bm_boot_target target, char *out, size_t out
 	             "kernel=%s\r\n"
 	             "framebuffer_depth=32\r\n"
 	             "framebuffer_ignore_alpha=1\r\n"
+	             "otg_mode=1\r\n"
 	             "\r\n"
 	             "[all]\r\n"
 	             "disable_overscan=1\r\n"

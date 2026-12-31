@@ -44,7 +44,7 @@ jobs:
           key: fbneo-9ca62cec02
 
       - name: Ensure scripts are executable
-        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
+        run: chmod +x make_all.sh clean_all.sh build_sdcard.sh build_bm800pad.sh build_bmc64.sh check_release_files.sh get_gnu_toolchain.sh get_fbneo.sh tools/version.sh
 
       - name: Build RPIMultiEmu Pi 5 kernels
         run: ./build_sdcard.sh --kernels-only --skip-tests
@@ -87,8 +87,40 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-bmc64:
+    needs: tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential automake autoconf libtool pkg-config autoconf-archive \
+            autotools-dev xa65 m4 bison byacc flex texinfo wget curl xz-utils
+
+      - name: Cache Arm GNU Toolchain (aarch64-none-elf)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rpimultiemu/toolchains
+          key: arm-gnu-toolchain-15.2.rel1-aarch64-none-elf
+
+      - name: Build BMC64 C64 (Pi 5, USB-C OTG)
+        run: |
+          chmod +x build_bmc64.sh get_gnu_toolchain.sh
+          ./build_bmc64.sh --out build/bmc64
+
+      - name: Upload Pi 5 BMC64 SD card files
+        uses: actions/upload-artifact@v4
+        with:
+          name: bmc64-pi5
+          path: build/bmc64/
+          if-no-files-found: error
+          retention-days: 1
+
   sdcard:
-    needs: [build, build-bm800pad]
+    needs: [build, build-bm800pad, build-bmc64]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -105,12 +137,18 @@ jobs:
           name: bm800pad-pi5
           path: build/bm800pad
 
+      - name: Download Pi 5 BMC64 files
+        uses: actions/download-artifact@v4
+        with:
+          name: bmc64-pi5
+          path: build/bmc64
+
       - name: Assemble and verify RPIMultiEmu 6-system Pi 5 SD card
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x build_sdcard.sh check_release_files.sh tools/version.sh
-          ./build_sdcard.sh --from-kernels build/kernels --bm800pad-dir build/bm800pad --out build/sdcard --skip-tests
+          ./build_sdcard.sh --from-kernels build/kernels --bm800pad-dir build/bm800pad --bmc64-dir build/bmc64 --out build/sdcard --skip-tests
 
       - name: Upload RPIMultiEmu Pi 5 SD card image
         uses: actions/upload-artifact@v4

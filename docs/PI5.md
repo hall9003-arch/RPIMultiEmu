@@ -1,6 +1,23 @@
-# Raspberry Pi 5, Pi 500 and Pi 500+
+# Raspberry Pi 5, Pi 500 and Pi 500+ (USB-C OTG Host Support)
 
 RPIMultiEmu runs on the Raspberry Pi 5, Pi 500, and Pi 500+ as 64-bit bare-metal kernels (`bootmenu-rpi5.img` booting into `bm7800-rpi5.img`, `bm800pad-rpi5.img`, `bmc64-rpi5.img`, `bmcoleco-rpi5.img`, `bm2600pad-rpi5.img`, and `fbneofullpad-rpi5.img`). The Pi 5 bootloader resides in its EEPROM, so the SD card only needs the BCM2712 device trees and `overlays/bcm2712d0.dtbo`.
+
+## USB-C OTG Host Mode (BCM2712 DWC2 alongside RP1 xHCI)
+
+On Raspberry Pi 5, the 4 rear USB-A ports are handled by the **RP1** southbridge's dual xHCI controllers (`CUSBSubSystem`), while the **USB-C port** is wired to BCM2712's internal **Synopsys DesignWare DWC2 USB 2.0 OTG controller** (`0x1000480000`, `GIC_SPI(73)`, firmware power domain 6).
+
+RPIMultiEmu includes `src/patches/circle_pi5_usb_otg_patch.diff` to run Circle's `CDWHCIDevice` simultaneously alongside RP1's dual xHCI controllers — with 64-bit MMIO registers, forced host mode, direct 1:1 AXI DMA addressing, and an automatic 32-bit `HEAP_LOW` DMA bounce buffer for 8 GB / 16 GB boards.
+
+`config.txt` and `tryboot.txt` enable `otg_mode=1` by default (Linux-style `dtoverlay=dwc2,dr_mode=host` is also recognized automatically when `usb_otg=auto`):
+
+```ini
+otg_mode=1
+```
+
+With the default `usb_otg=auto`:
+- **All 4 RP1 USB-A ports + the USB-C OTG port** operate simultaneously with hot-plug support in the **Boot Menu**, **`BM7800`**, **`BMC64`** (built from source with `src/patches/bmc64_pi5_usb_otg_patch.diff`), **`BMColeco`**, **`BM2600Pad`**, and **`FBNeoFullPad`** (for USB-C OTG hubs, adapters, or cases/carrier boards routing front USB through USB-C when powered via GPIO 5V, PoE+, or a PD splitter hub).
+- Leaving `otg_mode=1` enabled is safe when powering the Pi 5 from a normal USB-C power supply (if no USB data device is attached on USB-C, initialization completes quickly and the 4 RP1 USB-A ports work normally).
+- To disable the BCM2712 USB-C OTG controller, comment out `otg_mode=1` in `config.txt` or add `usb_otg=0` to `cmdline*.txt` / `*.cfg`.
 
 ## Display & Resolution
 

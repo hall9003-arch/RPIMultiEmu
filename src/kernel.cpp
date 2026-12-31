@@ -13,8 +13,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-// Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
-// and BMC64. Adapted for RPIMultiEmu (Raspberry Pi 4 and 5 only, lean offline build).
+// Modifications Copyright (C) 2026 aminch <https://github.com/aminch> (BMA800XL)
+// Modifications Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
+// Based on BMC64 (Copyright (C) Randy Rossi) and BMA800XL. Adapted for RPIMultiEmu
+// (Raspberry Pi 4 & 5, Pi 5 BCM2712 DWC2 USB-C OTG, GPIO joysticks & RP2040 paddles).
 //
 
 #include "kernel.h"
@@ -59,6 +61,121 @@ void EMU_ENTRY_FN(void);
 }
 
 static const char FromKernel[] = EMU_TAG;
+
+#if RASPPI >= 5
+static char AsciiLower(char c) {
+  return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+static bool AsciiEqI(const char *a, const char *b) {
+  while (*a != '\0' && *b != '\0') {
+    if (AsciiLower(*a++) != AsciiLower(*b++)) {
+      return false;
+    }
+  }
+  return *a == *b;
+}
+
+static bool AsciiStartsWithI(const char *s, const char *prefix) {
+  while (*prefix != '\0') {
+    if (AsciiLower(*s++) != AsciiLower(*prefix++)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool AsciiContainsI(const char *haystack, const char *needle) {
+  size_t nlen = strlen(needle);
+  if (nlen == 0) {
+    return true;
+  }
+  for (const char *p = haystack; *p != '\0'; p++) {
+    if (AsciiStartsWithI(p, needle)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static char *TrimSpaces(char *s) {
+  while (*s == ' ' || *s == '\t') {
+    s++;
+  }
+  char *end = s + strlen(s);
+  while (end > s && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' ||
+                     end[-1] == '\n')) {
+    *--end = '\0';
+  }
+  return s;
+}
+
+// Inspects SD:/config.txt for an active Pi 5 USB-C OTG host setting:
+// otg_mode=1 or dtoverlay=dwc2[,dr_mode=host] enables the BCM2712 internal
+// DWC2 USB-C OTG host controller alongside RP1's dual xHCI controllers.
+static bool ReadConfigTxtOtgMode(bool *saw_dwc2) {
+  *saw_dwc2 = false;
+  FIL file;
+  if (f_open(&file, "SD:/config.txt", FA_READ) != FR_OK) {
+    return false;
+  }
+
+  bool section_applies = true;
+  bool otg_mode = false;
+  char line[160];
+  while (f_gets(line, sizeof line, &file) != 0) {
+    size_t len = strlen(line);
+    if (len == sizeof line - 1 && line[len - 1] != '\n') {
+      char discard[64];
+      while (f_gets(discard, sizeof discard, &file) != 0) {
+        size_t dlen = strlen(discard);
+        if (dlen > 0 && discard[dlen - 1] == '\n') {
+          break;
+        }
+      }
+    }
+
+    char *hash = strchr(line, '#');
+    if (hash != 0) {
+      *hash = '\0';
+    }
+    char *p = TrimSpaces(line);
+    if (*p == '\0') {
+      continue;
+    }
+    if (*p == '[') {
+      char *close = strchr(p, ']');
+      if (close != 0) {
+        *close = '\0';
+        char *sec = TrimSpaces(p + 1);
+        section_applies = AsciiEqI(sec, "all") || AsciiEqI(sec, "pi5") ||
+                          AsciiStartsWithI(sec, "pi500");
+      }
+      continue;
+    }
+    if (!section_applies) {
+      continue;
+    }
+    char *eq = strchr(p, '=');
+    if (eq == 0) {
+      continue;
+    }
+    *eq++ = '\0';
+    char *key = TrimSpaces(p);
+    char *val = TrimSpaces(eq);
+    if (AsciiEqI(key, "otg_mode")) {
+      otg_mode = strcmp(val, "1") == 0;
+    } else if (AsciiEqI(key, "dtoverlay") && AsciiStartsWithI(val, "dwc2")) {
+      *saw_dwc2 = true;
+      if (!AsciiContainsI(val, "dr_mode=peripheral")) {
+        otg_mode = true;
+      }
+    }
+  }
+  f_close(&file);
+  return otg_mode;
+}
+#endif
 
 static const char *const kUSBVolume[HOST_USB_STICKS] = {"USB:", "USB2:", "USB3:"};
 
@@ -130,10 +247,18 @@ CKernel::CKernel(void)
       mLog(&mSerial), mTimer(&mInterrupt), mLogger(mKernelOptions.GetLogLevel(), &mTimer),
       mGPIOManager(&mInterrupt),
       mEMMC(&mInterrupt, &mTimer, &mActLED),
-      mUSBHCI(&mInterrupt, &mTimer, TRUE), mConsole(&mSerial, &mLog),
+      mUSBHCI(&mInterrupt, &mTimer, TRUE),
+#if RASPPI >= 5
+      mUSBOTGHCI(&mInterrupt, &mTimer, TRUE),
+#endif
+      mConsole(&mSerial, &mLog),
       mEmulatorCore(CMemorySystem::Get()),
       m_MergedModifiers(0),
       m_KeyQueueHead(0), m_KeyQueueTail(0), m_USBSticks(0),
+      m_bUSBReady(false),
+#if RASPPI >= 5
+      m_bUSBInternalReady(false),
+#endif
       m_bGPIOJoysticks(false)
 #if RASPPI >= 5
       , m_bGPIOPaddles(false), m_PaddleParseState(0),
@@ -225,13 +350,49 @@ bool CKernel::Initialize(void) {
   CGlueStdioInit(mConsole);
   mLog.Flush();
 
-  if (!mUSBHCI.Initialize()) {
-    return false;
-  }
-  for (unsigned i = 0; i < HOST_USB_STICKS; i++) {
-    if (f_mount(&mUSBFileSystem[i], kUSBVolume[i], 0) != FR_OK) {
-      mLogger.Write(FromKernel, LogError, "Cannot mount %s", kUSBVolume[i]);
+  if (mOptions.GetBool("usb", true)) {
+    mLogger.Write(FromKernel, LogNotice, "Initializing USB");
+    if (mUSBHCI.Initialize()) {
+      m_bUSBReady = true;
+    } else {
+      mLogger.Write(FromKernel, LogWarning,
+                    "USB initialization failed; continuing without primary USB");
     }
+#if RASPPI >= 5
+    const char *usb_otg = mOptions.Get("usb_otg", "auto");
+    bool enable_otg = false;
+    bool saw_dwc2 = false;
+    if (strcmp(usb_otg, "auto") == 0) {
+      enable_otg = ReadConfigTxtOtgMode(&saw_dwc2);
+    } else {
+      enable_otg = mOptions.GetBool("usb_otg", false);
+    }
+    if (enable_otg) {
+      mLogger.Write(FromKernel, LogNotice,
+                    "Initializing BCM2712 DWC2 USB-C OTG host");
+      if (mUSBOTGHCI.Initialize()) {
+        m_bUSBInternalReady = true;
+        mLogger.Write(FromKernel, LogNotice,
+                      "BCM2712 DWC2 USB-C OTG host initialized");
+      } else {
+        mLogger.Write(FromKernel, LogWarning,
+                      "BCM2712 DWC2 USB-C OTG host initialization failed; continuing");
+      }
+    }
+#endif
+    bool usb_any = m_bUSBReady;
+#if RASPPI >= 5
+    usb_any = usb_any || m_bUSBInternalReady;
+#endif
+    if (usb_any) {
+      for (unsigned i = 0; i < HOST_USB_STICKS; i++) {
+        if (f_mount(&mUSBFileSystem[i], kUSBVolume[i], 0) != FR_OK) {
+          mLogger.Write(FromKernel, LogError, "Cannot mount %s", kUSBVolume[i]);
+        }
+      }
+    }
+  } else {
+    mLogger.Write(FromKernel, LogNotice, "USB disabled (usb=0)");
   }
   mLog.Flush();
 
@@ -286,7 +447,16 @@ bool CKernel::Initialize(void) {
 }
 
 void CKernel::UpdateUSBPlugAndPlay(void) {
-  if (mUSBHCI.UpdatePlugAndPlay()) {
+  bool updated = false;
+  if (m_bUSBReady && mUSBHCI.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#if RASPPI >= 5
+  if (m_bUSBInternalReady && mUSBOTGHCI.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#endif
+  if (updated) {
     SetupUSBKeyboards();
     SetupUSBGamePads();
     SetupUSBMice();
@@ -295,10 +465,16 @@ void CKernel::UpdateUSBPlugAndPlay(void) {
 }
 
 TShutdownMode CKernel::Run(void) {
-  SetupUSBKeyboards();
-  SetupUSBGamePads();
-  SetupUSBMice();
-  SetupUSBSticks();
+  bool usb_any = m_bUSBReady;
+#if RASPPI >= 5
+  usb_any = usb_any || m_bUSBInternalReady;
+#endif
+  if (usb_any) {
+    SetupUSBKeyboards();
+    SetupUSBGamePads();
+    SetupUSBMice();
+    SetupUSBSticks();
+  }
   mLog.Flush();
   mStarting = false;
 

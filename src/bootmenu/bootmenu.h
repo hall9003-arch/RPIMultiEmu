@@ -44,6 +44,9 @@
 #include <circle/usb/usbgamepad.h>
 #include <circle/usb/usbhcidevice.h>
 #include <circle/usb/usbkeyboard.h>
+#if RASPPI >= 5
+#include <circle/usb/dwhcidevice.h>
+#endif
 #include <fatfs/ff.h>
 #include <stdint.h>
 
@@ -139,6 +142,13 @@ private:
   CEMMCDevice mEMMC;
   FATFS mFileSystem;
   CUSBHCIDevice mUSBHCI;
+#if RASPPI >= 5
+  CDWHCIDevice mUSBOTGHCI;
+#endif
+  bool m_bUSBReady;
+#if RASPPI >= 5
+  bool m_bUSBInternalReady;
+#endif
 
   CBcmFrameBuffer *m_pFB;
   unsigned m_nFBWidth;

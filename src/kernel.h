@@ -52,6 +52,9 @@
 #include <circle/usb/usbgamepad.h>
 #include <circle/usb/usbhcidevice.h>
 #include <circle/usb/usbkeyboard.h>
+#if RASPPI >= 5
+#include <circle/usb/dwhcidevice.h>
+#endif
 #include <fatfs/ff.h>
 
 #include "av/sound.h"
@@ -181,6 +184,9 @@ private:
   FATFS mFileSystem;
   FATFS mUSBFileSystem[HOST_USB_STICKS];
   CUSBHCIDevice mUSBHCI;
+#if RASPPI >= 5
+  CDWHCIDevice mUSBOTGHCI;
+#endif
   CConsole mConsole;
   CEmulatorCore mEmulatorCore;
 
@@ -234,6 +240,11 @@ private:
   unsigned m_USBStickIndex[HOST_USB_STICKS];
   volatile unsigned m_USBStick[HOST_USB_STICKS];
   unsigned m_USBSticks;
+
+  bool m_bUSBReady;
+#if RASPPI >= 5
+  bool m_bUSBInternalReady;
+#endif
 
   // 2-button Atari 7800 ProLine GPIO joysticks (Up, Down, Left, Right, Fire1, Fire2)
   bool m_bGPIOJoysticks;

@@ -1,5 +1,6 @@
 //
 // bootmenu.cpp - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 5.
+// Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
 // Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad),
@@ -37,6 +38,121 @@
 #include <string.h>
 
 static const char FromMenu[] = "bootmenu";
+
+#if RASPPI >= 5
+static char AsciiLower(char c) {
+  return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+static bool AsciiEqI(const char *a, const char *b) {
+  while (*a != '\0' && *b != '\0') {
+    if (AsciiLower(*a++) != AsciiLower(*b++)) {
+      return false;
+    }
+  }
+  return *a == *b;
+}
+
+static bool AsciiStartsWithI(const char *s, const char *prefix) {
+  while (*prefix != '\0') {
+    if (AsciiLower(*s++) != AsciiLower(*prefix++)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool AsciiContainsI(const char *haystack, const char *needle) {
+  size_t nlen = strlen(needle);
+  if (nlen == 0) {
+    return true;
+  }
+  for (const char *p = haystack; *p != '\0'; p++) {
+    if (AsciiStartsWithI(p, needle)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static char *TrimSpaces(char *s) {
+  while (*s == ' ' || *s == '\t') {
+    s++;
+  }
+  char *end = s + strlen(s);
+  while (end > s && (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\r' ||
+                     end[-1] == '\n')) {
+    *--end = '\0';
+  }
+  return s;
+}
+
+// Inspects SD:/config.txt for an active Pi 5 USB-C OTG host setting
+// (otg_mode=1 or dtoverlay=dwc2[,dr_mode=host]) enabling BCM2712's internal
+// DWC2 USB-C OTG host controller alongside RP1's dual xHCI controllers.
+static bool ReadConfigTxtOtgMode(bool *saw_dwc2) {
+  *saw_dwc2 = false;
+  FIL file;
+  if (f_open(&file, "SD:/config.txt", FA_READ) != FR_OK) {
+    return false;
+  }
+
+  bool section_applies = true;
+  bool otg_mode = false;
+  char line[160];
+  while (f_gets(line, sizeof line, &file) != 0) {
+    size_t len = strlen(line);
+    if (len == sizeof line - 1 && line[len - 1] != '\n') {
+      char discard[64];
+      while (f_gets(discard, sizeof discard, &file) != 0) {
+        size_t dlen = strlen(discard);
+        if (dlen > 0 && discard[dlen - 1] == '\n') {
+          break;
+        }
+      }
+    }
+
+    char *hash = strchr(line, '#');
+    if (hash != 0) {
+      *hash = '\0';
+    }
+    char *p = TrimSpaces(line);
+    if (*p == '\0') {
+      continue;
+    }
+    if (*p == '[') {
+      char *close = strchr(p, ']');
+      if (close != 0) {
+        *close = '\0';
+        char *sec = TrimSpaces(p + 1);
+        section_applies = AsciiEqI(sec, "all") || AsciiEqI(sec, "pi5") ||
+                          AsciiStartsWithI(sec, "pi500");
+      }
+      continue;
+    }
+    if (!section_applies) {
+      continue;
+    }
+    char *eq = strchr(p, '=');
+    if (eq == 0) {
+      continue;
+    }
+    *eq++ = '\0';
+    char *key = TrimSpaces(p);
+    char *val = TrimSpaces(eq);
+    if (AsciiEqI(key, "otg_mode")) {
+      otg_mode = strcmp(val, "1") == 0;
+    } else if (AsciiEqI(key, "dtoverlay") && AsciiStartsWithI(val, "dwc2")) {
+      *saw_dwc2 = true;
+      if (!AsciiContainsI(val, "dr_mode=peripheral")) {
+        otg_mode = true;
+      }
+    }
+  }
+  f_close(&file);
+  return otg_mode;
+}
+#endif
 
 // Raspberry Pi firmware mailbox tags
 static const u32 TagNotifyReboot   = 0x00030048;
@@ -157,7 +273,15 @@ CBootMenuKernel::CBootMenuKernel(void)
 #endif
       mTimer(&mInterrupt), mLogger(mKernelOptions.GetLogLevel(), &mTimer),
       mGPIOManager(&mInterrupt), mEMMC(&mInterrupt, &mTimer, &mActLED),
-      mUSBHCI(&mInterrupt, &mTimer, TRUE), m_pFB(0), m_nFBWidth(0),
+      mUSBHCI(&mInterrupt, &mTimer, TRUE),
+#if RASPPI >= 5
+      mUSBOTGHCI(&mInterrupt, &mTimer, TRUE),
+#endif
+      m_bUSBReady(false),
+#if RASPPI >= 5
+      m_bUSBInternalReady(false),
+#endif
+      m_pFB(0), m_nFBWidth(0),
       m_nFBHeight(0), m_nFBPitch(0), m_nFBDepth(32), m_pCanvas(0), m_pLineBuf(0),
       m_bC64RomsReady(false), m_nSelected(0), m_bPowerOffRequested(false), m_KeyHead(0),
       m_KeyTail(0), m_PrevPadBits(0), m_bGPIO(false), m_PrevGpioBits(0) {
@@ -247,7 +371,34 @@ bool CBootMenuKernel::Initialize(void) {
     mLogger.Write(FromMenu, LogError, "Cannot mount SD card");
     return false;
   }
-  if (!mUSBHCI.Initialize()) return false;
+  if (mOptions.GetBool("usb", true)) {
+    if (mUSBHCI.Initialize()) {
+      m_bUSBReady = true;
+    } else {
+      mLogger.Write(FromMenu, LogWarning,
+                    "Primary USB initialization failed; continuing");
+    }
+#if RASPPI >= 5
+    const char *usb_otg = mOptions.Get("usb_otg", "auto");
+    bool enable_otg = false;
+    bool saw_dwc2 = false;
+    if (strcmp(usb_otg, "auto") == 0) {
+      enable_otg = ReadConfigTxtOtgMode(&saw_dwc2);
+    } else {
+      enable_otg = mOptions.GetBool("usb_otg", false);
+    }
+    if (enable_otg) {
+      if (mUSBOTGHCI.Initialize()) {
+        m_bUSBInternalReady = true;
+        mLogger.Write(FromMenu, LogNotice,
+                      "BCM2712 DWC2 USB-C OTG host initialized");
+      } else {
+        mLogger.Write(FromMenu, LogWarning,
+                      "BCM2712 DWC2 USB-C OTG host initialization failed; continuing");
+      }
+    }
+#endif
+  }
   if (!InitDisplay()) {
     mLogger.Write(FromMenu, LogError, "Cannot initialize framebuffer");
     return false;
@@ -746,7 +897,16 @@ void CBootMenuKernel::Render(double countdown_left, const char *status_msg, bool
 //
 
 void CBootMenuKernel::UpdateUSB(void) {
-  if (mUSBHCI.UpdatePlugAndPlay()) {
+  bool updated = false;
+  if (m_bUSBReady && mUSBHCI.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#if RASPPI >= 5
+  if (m_bUSBInternalReady && mUSBOTGHCI.UpdatePlugAndPlay()) {
+    updated = true;
+  }
+#endif
+  if (updated) {
     SetupKeyboards();
     SetupGamePads();
   }
@@ -969,8 +1129,14 @@ CBootMenuKernel::TNavAction CBootMenuKernel::PollInput(void) {
 //
 
 TBootMenuShutdown CBootMenuKernel::Run(void) {
-  SetupKeyboards();
-  SetupGamePads();
+  bool usb_any = m_bUSBReady;
+#if RASPPI >= 5
+  usb_any = usb_any || m_bUSBInternalReady;
+#endif
+  if (usb_any) {
+    SetupKeyboards();
+    SetupGamePads();
+  }
 
   static const int kTimeouts[4] = {0, 3, 5, 10};
   double start_time = (double)CTimer::GetClockTicks64() / CLOCKHZ;

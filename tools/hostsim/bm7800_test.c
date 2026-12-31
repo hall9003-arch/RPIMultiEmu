@@ -296,6 +296,7 @@ static void test_bootmenu_config_and_tryboot(void)
 	assert(bm_bootmenu_format_tryboot(BM_TARGET_BM7800, tb, sizeof(tb)) > 0);
 	assert(strstr(tb, "[pi4]") == NULL);
 	assert(strstr(tb, "[pi5]") != NULL);
+	assert(strstr(tb, "otg_mode=1") != NULL);
 	assert(strstr(tb, "kernel=bm7800-rpi5.img") != NULL);
 	assert(strstr(tb, "cmdline=cmdline-bm7800.txt") != NULL);
 	assert(strstr(tb, "hdmi_group=1") != NULL);

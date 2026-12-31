@@ -129,3 +129,34 @@ hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
   - fbneofullpad-rpi5.img (cmdline-fbneofullpad.txt)
 Because tryboot is one-shot in Pi 5 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.
+
+USB-C OTG Host Mode (Pi 5)
+--------------------------
+config.txt and tryboot.txt enable otg_mode=1 by default so BCM2712's internal
+DWC2 USB-C OTG host controller runs simultaneously alongside RP1's 4 USB-A
+ports in the Boot Menu, BM7800, BMC64 (built from source with Pi 5 USB-C OTG
+support), BMColeco, BM2600Pad, and FBNeoFullPad. Leaving otg_mode=1 enabled is
+safe with a standard USB-C power supply; comment it out or set usb_otg=0 to
+disable.
+
+Licensing & Corresponding Source Code
+-------------------------------------
+RPIMultiEmu's host layer, Boot Menu, and emulator ports are licensed under the
+GNU GPL v3.0 or later (see /LICENSE.txt). Full third-party credits, notices,
+and license texts (including BMA800XL, BMC64/VICE, ProSystem, BupBoop,
+Gearcoleco, Blip_Buffer, Stella, miniz, FBNeo, Circle/circle-stdlib, FatFs,
+crt-pi, Linux V3D, Mesa, newlib/libgloss, and GCC Runtime) are in /licenses/
+(start with /licenses/README.txt). Raspberry Pi 5 device tree and Wi-Fi
+firmware licenses are in /COPYING.linux and /firmware/.
+
+Note: FBNeoFullPad incorporates FinalBurn Neo under its non-commercial /
+no-donation license (/licenses/FBNeo.txt); fbneofullpad-rpi5.img is intended
+for personal, non-commercial self-builds from source and must not be sold or
+monetized.
+
+Complete corresponding source code (including all patches and build scripts):
+  https://github.com/hall9003-arch/RPIMultiEmu (branch: main)
+  BM800Pad:  https://github.com/hall9003-arch/BM800Pad
+  BM2600Pad: https://github.com/hall9003-arch/BM2600Pad
+  BMC64:     https://github.com/randyrossi/bmc64
+  BMA800XL:  https://github.com/aminch/bma800xl

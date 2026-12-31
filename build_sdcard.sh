@@ -13,7 +13,7 @@
 # Usage:
 #   ./build_sdcard.sh [--kernels-only] [--from-kernels DIR]
 #                     [--bm800pad-dir DIR] [--bm800pad-zip FILE]
-#                     [--bmc64-zip FILE] [--out DIR]
+#                     [--bmc64-dir DIR] [--bmc64-zip FILE] [--out DIR]
 #                     [--skip-patches] [--skip-tests]
 #
 
@@ -26,6 +26,7 @@ KERNELS_ONLY=0
 KERNELS_DIR=""
 BM800PAD_DIR=""
 BM800PAD_ZIP=""
+BMC64_DIR=""
 BMC64_ZIP=""
 OUT_DIR="$BUILD_DIR/sdcard"
 SKIP_PATCHES=0
@@ -38,11 +39,12 @@ do
         --from-kernels) KERNELS_DIR="$2"; shift 2 ;;
         --bm800pad-dir) BM800PAD_DIR="$2"; shift 2 ;;
         --bm800pad-zip) BM800PAD_ZIP="$2"; shift 2 ;;
+        --bmc64-dir)    BMC64_DIR="$2"; shift 2 ;;
         --bmc64-zip)    BMC64_ZIP="$2"; shift 2 ;;
         --out)          OUT_DIR="$2"; shift 2 ;;
         --skip-patches) SKIP_PATCHES=1; shift ;;
         --skip-tests)   SKIP_TESTS=1; shift ;;
-        *) echo "Usage: $0 [--kernels-only] [--from-kernels DIR] [--bm800pad-dir DIR] [--bm800pad-zip FILE] [--bmc64-zip FILE] [--out DIR] [--skip-patches] [--skip-tests]" >&2; exit 1 ;;
+        *) echo "Usage: $0 [--kernels-only] [--from-kernels DIR] [--bm800pad-dir DIR] [--bm800pad-zip FILE] [--bmc64-dir DIR] [--bmc64-zip FILE] [--out DIR] [--skip-patches] [--skip-tests]" >&2; exit 1 ;;
     esac
 done
 
@@ -158,11 +160,6 @@ sys.exit(1)
     printf '%s\n' "$zip_path"
 }
 
-if [ -z "$BMC64_ZIP" ]
-then
-    BMC64_ZIP=$(fetch_latest_zip "randyrossi/bmc64" "bmc64" "bmc64-*.files.zip")
-fi
-
 TMP_WORK=$(mktemp -d)
 trap 'rm -rf "$TMP_WORK"' EXIT
 TMP_BM800PAD="$TMP_WORK/bm800pad"
@@ -191,14 +188,25 @@ then
     [ -n "$FOUND" ] && BM800PAD_ROOT=$(dirname "$FOUND")
 fi
 
-echo "Extracting $(basename "$BMC64_ZIP")..."
-python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$BMC64_ZIP" "$TMP_C64"
+if [ -n "$BMC64_ZIP" ]
+then
+    echo "Extracting $(basename "$BMC64_ZIP")..."
+    python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$BMC64_ZIP" "$TMP_C64"
+    C64_ROOT="$TMP_C64"
+elif [ -n "$BMC64_DIR" ]
+then
+    C64_ROOT="$BMC64_DIR"
+elif [ -s "$BUILD_DIR/bmc64/kernel_2712.img" ]
+then
+    C64_ROOT="$BUILD_DIR/bmc64"
+else
+    "$SRC_DIR/build_bmc64.sh" --out "$BUILD_DIR/bmc64"
+    C64_ROOT="$BUILD_DIR/bmc64"
+fi
 
-# Locate archive root (handle either flat zip or single top-level folder).
-C64_ROOT="$TMP_C64"
 if [ ! -f "$C64_ROOT/kernel_2712.img" ]
 then
-    FOUND=$(find "$TMP_C64" -maxdepth 2 -name "kernel_2712.img" -print -quit)
+    FOUND=$(find "$C64_ROOT" -maxdepth 2 -name "kernel_2712.img" -print -quit)
     [ -n "$FOUND" ] && C64_ROOT=$(dirname "$FOUND")
 fi
 
