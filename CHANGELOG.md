@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Added **Raspberry Pi 5 USB-C OTG host support (BCM2712 DWC2 at `0x1000480000`)** running simultaneously alongside RP1's 4 USB-A ports (`src/patches/circle_pi5_usb_otg_patch.diff`, `#if RASPPI <= 3` guard on `USE_USB_FIQ`, and `otg_mode=1` enabled by default in `config.txt` and `tryboot.txt`) across the Boot Menu, `BM7800`, `BMColeco`, `BM2600Pad`, `FBNeoFullPad`, and source-built **`BMC64` (`v5.7.0`)** via `build_bmc64.sh` and `src/patches/bmc64_pi5_usb_otg_patch.diff`.
+- Added **Raspberry Pi 5 USB-C OTG host support (BCM2712 DWC2 at `0x1000480000`)** running simultaneously alongside RP1's 4 USB-A ports (`src/patches/circle_pi5_usb_otg_patch.diff`, `#if RASPPI <= 3` guard on `USE_USB_FIQ`, and `otg_mode=1` enabled by default in `config.txt` and `tryboot.txt`) across the Boot Menu and all 6 emulators (`BM7800`, `BM800Pad` `4c6ee9b`, source-built `BMC64` `v5.7.0` via `build_bmc64.sh` + `src/patches/bmc64_pi5_usb_otg_patch.diff`, `BMColeco`, `BM2600Pad`, and `FBNeoFullPad`).
 - Updated third-party attributions (`docs/THIRD_PARTY.md`), bundled SD card licenses (`BMC64-VICE.txt`, `FatFs.txt`, `BMC64-LICENSE.txt`, `VICE-COPYING.txt`), and source copyright headers.
 - Added per-game live **Screen Scale / overscan** setting to `FBNeoFullPad`.
 - Removed the standalone Pi 4 / Pi 5 `BM7800` build (`bm7800-sdcard-pi4-pi5`, Pi 4 firmware/build matrix, `docs/PI4.md`, and `build_multiboot_sdcard.sh`) so the 6-system Raspberry Pi 5 **RPIMultiEmu** suite (`./build_sdcard.sh`, `build/sdcard/`, `rpimultiemu-pi5`) is the sole main build (keeping `BM7800` as System 1 inside RPIMultiEmu).

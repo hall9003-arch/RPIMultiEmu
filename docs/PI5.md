@@ -15,7 +15,7 @@ otg_mode=1
 ```
 
 With the default `usb_otg=auto`:
-- **All 4 RP1 USB-A ports + the USB-C OTG port** operate simultaneously with hot-plug support in the **Boot Menu**, **`BM7800`**, **`BMC64`** (built from source with `src/patches/bmc64_pi5_usb_otg_patch.diff`), **`BMColeco`**, **`BM2600Pad`**, and **`FBNeoFullPad`** (for USB-C OTG hubs, adapters, or cases/carrier boards routing front USB through USB-C when powered via GPIO 5V, PoE+, or a PD splitter hub).
+- **All 4 RP1 USB-A ports + the USB-C OTG port** operate simultaneously with hot-plug support in the **Boot Menu** and **all 6 emulators** (**`BM7800`**, **`BM800Pad`**, **`BMC64`** built from source with `src/patches/bmc64_pi5_usb_otg_patch.diff`, **`BMColeco`**, **`BM2600Pad`**, and **`FBNeoFullPad`**) — for USB-C OTG hubs, adapters, or cases/carrier boards routing front USB through USB-C when powered via GPIO 5V, PoE+, or a PD splitter hub.
 - Leaving `otg_mode=1` enabled is safe when powering the Pi 5 from a normal USB-C power supply (if no USB data device is attached on USB-C, initialization completes quickly and the 4 RP1 USB-A ports work normally).
 - To disable the BCM2712 USB-C OTG controller, comment out `otg_mode=1` in `config.txt` or add `usb_otg=0` to `cmdline*.txt` / `*.cfg`.
 

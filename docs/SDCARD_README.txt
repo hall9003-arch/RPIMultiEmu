@@ -134,8 +134,8 @@ USB-C OTG Host Mode (Pi 5)
 --------------------------
 config.txt and tryboot.txt enable otg_mode=1 by default so BCM2712's internal
 DWC2 USB-C OTG host controller runs simultaneously alongside RP1's 4 USB-A
-ports in the Boot Menu, BM7800, BMC64 (built from source with Pi 5 USB-C OTG
-support), BMColeco, BM2600Pad, and FBNeoFullPad. Leaving otg_mode=1 enabled is
+ports in the Boot Menu and all 6 emulators (BM7800, BM800Pad, source-built
+BMC64, BMColeco, BM2600Pad, and FBNeoFullPad). Leaving otg_mode=1 enabled is
 safe with a standard USB-C power supply; comment it out or set usb_otg=0 to
 disable.
 

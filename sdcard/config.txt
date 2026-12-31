@@ -21,8 +21,8 @@ framebuffer_ignore_alpha=1
 # Raspberry Pi 5 USB-C OTG host mode (BCM2712 DWC2 at 0x1000480000):
 # Enables the Pi 5's USB-C port as an additional USB 2.0 host port alongside
 # the 4 RP1 USB-A ports (for USB-C OTG hubs, adapters, or cases with front USB
-# routed through USB-C when powered via GPIO/PoE/PD-hub) in the Boot Menu,
-# BM7800, BMC64, BMColeco, BM2600Pad, and FBNeoFullPad.
+# routed through USB-C when powered via GPIO/PoE/PD-hub) in the Boot Menu and
+# all 6 emulators (BM7800, BM800Pad, BMC64, BMColeco, BM2600Pad, FBNeoFullPad).
 # Safe to leave enabled when powered by a normal USB-C power supply; comment
 # out or set usb_otg=0 in cmdline*.txt / *.cfg to disable.
 otg_mode=1
