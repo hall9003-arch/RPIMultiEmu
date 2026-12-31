@@ -2,6 +2,7 @@
  * input.cpp - keyboard, USB gamepad, mouse spinner, and GPIO input for BMColeco.
  *
  * BMColeco - A bare metal ColecoVision emulator for Raspberry Pi 4 and 5
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

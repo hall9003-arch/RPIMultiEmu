@@ -2,6 +2,7 @@
  * platform.c - BM7800 Atari 7800 platform layer and main loop.
  *
  * BM7800 - A bare metal Atari 7800 emulator for Raspberry Pi 4 and 5
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
  * Based on BMA800XL's platform timing & VSync architecture
  * (Copyright (C) 2026 aminch <https://github.com/aminch>)
  *

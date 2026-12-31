@@ -1,9 +1,23 @@
 /*
  * input.cpp - keyboard, USB gamepad, mouse paddle, GPIO joystick, and
- * RP2040-Zero UART3 4-paddle input for BM2600Pad.
+ * RP2040-Zero UART3/UART4 4-paddle input for BM2600Pad.
  *
- * BM2600Pad - Bare-metal Atari 2600 emulator for Raspberry Pi 5 (RPIMultiEmu)
- * Powered by Stella (GPL-2.0)
+ * BM2600Pad - Bare-metal Atari 2600 emulator for Raspberry Pi 4 & 5 (RPIMultiEmu)
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
+ * Powered by Stella (GPL-2.0-or-later)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *
  * Hardware pin mapping (exact BM800Pad Dual DE-9 wiring):
  *   DE-9 Port 1 (J1):

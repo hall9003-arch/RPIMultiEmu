@@ -13,8 +13,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-// Based on BMA800XL (Copyright (C) 2026 aminch <https://github.com/aminch>)
-// and BMC64. Adapted for RPIMultiEmu (Raspberry Pi 4 and 5 only, lean offline build).
+// Modifications Copyright (C) 2026 aminch <https://github.com/aminch> (BMA800XL)
+// Modifications Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
+// Based on BMC64 (Copyright (C) Randy Rossi) and BMA800XL. Adapted for RPIMultiEmu
+// (Raspberry Pi 4 & 5, Pi 4 dual-xHCI front USB, GPIO joysticks & RP2040 paddles).
 //
 
 #include "kernel.h"

@@ -11,6 +11,9 @@
 // Copyright (c) 1995-2014 by Bradford W. Mott, Stephen Anthony
 // and the Stella Team
 //
+// Modified 2026 by hall9003-arch for BM2600Pad / RPIMultiEmu: added
+// setDirectResistance() for direct analog CX30 paddle input via RP2040-Zero.
+//
 // See the file "License.txt" for information on usage and redistribution of
 // this file, and for a DISCLAIMER OF ALL WARRANTIES.
 //

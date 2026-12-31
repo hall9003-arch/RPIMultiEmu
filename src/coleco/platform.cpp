@@ -2,6 +2,7 @@
  * platform.cpp - BMColeco ColecoVision platform layer and main loop.
  *
  * BMColeco - A bare metal ColecoVision emulator for Raspberry Pi 4 and 5
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
  * Powered by Gearcoleco (Copyright (C) 2021 Ignacio Sanchez)
  *
  * This program is free software: you can redistribute it and/or modify

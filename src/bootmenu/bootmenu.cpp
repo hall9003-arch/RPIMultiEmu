@@ -1,5 +1,6 @@
 //
 // bootmenu.cpp - RPIMultiEmu Bare-Metal Multi-System Boot Menu for Raspberry Pi 4.
+// Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
 //
 // Lets the user choose between Atari 7800 (BM7800), Atari 800XL (BM800Pad),
 // Commodore 64 (BMC64), ColecoVision (BMColeco), Atari 2600 (BM2600Pad),

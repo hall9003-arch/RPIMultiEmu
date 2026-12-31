@@ -20,7 +20,8 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  * ----------------------------------------------------------------------------
- * ProSystem.c (fixed BIOS save-state bounds & added XM save-state support)
+ * ProSystem.c (modified 2026 by hall9003-arch for BM7800 / RPIMultiEmu:
+ *              fixed BIOS save-state bounds & added XM save-state support)
  * ----------------------------------------------------------------------------
  */
 #include "ProSystem.h"

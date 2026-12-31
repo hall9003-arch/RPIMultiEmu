@@ -138,3 +138,25 @@ hardware tryboot (mailbox tag 0x00038064) for a clean bare-metal reset into:
   - fbneofullpad-rpi4.img (cmdline-fbneofullpad.txt)
 Because tryboot is one-shot in Pi 4 firmware, any subsequent reboot or power
 cycle automatically returns to the Boot Menu.
+
+Licensing & Corresponding Source Code
+-------------------------------------
+RPIMultiEmu's host layer, Boot Menu, and emulator ports are licensed under the
+GNU GPL v3.0 or later (see /LICENSE.txt). Full third-party credits, notices,
+and license texts (including BMA800XL, BMC64/VICE, ProSystem, BupBoop,
+Gearcoleco, Blip_Buffer, Stella, miniz, FBNeo, Circle/circle-stdlib, FatFs,
+crt-pi, Linux V3D, Mesa, newlib/libgloss, and GCC Runtime) are in /licenses/
+(start with /licenses/README.txt). Raspberry Pi 4 firmware and device tree
+licenses are in /LICENCE.broadcom, /COPYING.linux, and /firmware/.
+
+Note: FBNeoFullPad incorporates FinalBurn Neo under its non-commercial /
+no-donation license (/licenses/FBNeo.txt); fbneofullpad-rpi4.img is intended
+for personal, non-commercial self-builds from source and must not be sold or
+monetized.
+
+Complete corresponding source code (including all patches and build scripts):
+  https://github.com/hall9003-arch/RPIMultiEmu (branch: rpi4)
+  BM800Pad:  https://github.com/hall9003-arch/BM800Pad
+  BM2600Pad: https://github.com/hall9003-arch/BM2600Pad
+  BMC64:     https://github.com/randyrossi/bmc64
+  BMA800XL:  https://github.com/aminch/bma800xl

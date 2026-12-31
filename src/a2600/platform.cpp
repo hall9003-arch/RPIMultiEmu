@@ -2,9 +2,10 @@
  * platform.cpp - BM2600Pad Atari 2600 platform layer and main loop.
  *
  * BM2600Pad - Bare-metal Atari 2600 emulator with GPIO joysticks & 4 paddles
- * for Raspberry Pi 5 (Pi 5, Pi 500, Pi 500+) in RPIMultiEmu.
+ * for Raspberry Pi 4 & 5 in RPIMultiEmu.
+ * Copyright (C) 2026 hall9003-arch <https://github.com/hall9003-arch/RPIMultiEmu>
  * Powered by Stella (Copyright (C) 1995-2014 Bradford W. Mott, Stephen Anthony,
- * and the Stella Team; GPL-2.0).
+ * and the Stella Team; GPL-2.0-or-later).
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

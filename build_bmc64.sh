@@ -94,5 +94,7 @@ if [ -d "$BMC64_SRC/sdcard/licenses" ]
 then
     cp -r "$BMC64_SRC/sdcard/licenses/." "$OUT_DIR/licenses/"
 fi
+[ -f "$BMC64_SRC/LICENSE" ] && cp "$BMC64_SRC/LICENSE" "$OUT_DIR/licenses/BMC64-LICENSE.txt"
+[ -f "$BMC64_SRC/third_party/vice/vice/COPYING" ] && cp "$BMC64_SRC/third_party/vice/vice/COPYING" "$OUT_DIR/licenses/VICE-COPYING.txt"
 
 echo "Staged BMC64 Raspberry Pi 4 (dual-xHCI) files in $OUT_DIR"
