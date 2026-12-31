@@ -343,10 +343,15 @@ static void test_pot_to_analog(void)
 	assert(fbneofullpad_pot_to_analog(0,   BMFBP_PADDLE_RANGE_NORMAL, 1) == -32767);
 	assert(fbneofullpad_pot_to_analog(228, BMFBP_PADDLE_RANGE_NORMAL, 1) == 32767);
 	assert(fbneofullpad_pot_to_analog(250, BMFBP_PADDLE_RANGE_NORMAL, 0) == -32767);
-	/* Wide range clamps cleanly to +/-32767; tight range scales to 75% */
+	/* Both sensitivity modes reach full +/-32767 across 0..228, with Wide (1.35x)
+	 * moving more per POT step than Normal (1.0x) so less knob turn is needed. */
 	assert(fbneofullpad_pot_to_analog(0,   BMFBP_PADDLE_RANGE_WIDE, 0) == 32767);
-	int16_t tight_max = fbneofullpad_pot_to_analog(0, BMFBP_PADDLE_RANGE_TIGHT, 0);
-	assert(tight_max > 24000 && tight_max < 25000);
+	assert(fbneofullpad_pot_to_analog(228, BMFBP_PADDLE_RANGE_WIDE, 0) == -32767);
+	int16_t norm_step = fbneofullpad_pot_to_analog(104, BMFBP_PADDLE_RANGE_NORMAL, 0);
+	int16_t wide_step = fbneofullpad_pot_to_analog(104, BMFBP_PADDLE_RANGE_WIDE, 0);
+	assert(norm_step == 3880);
+	assert(wide_step == 5231);
+	assert(wide_step > norm_step);
 }
 
 /* ---- Test 3: BM800Pad / BM2600Pad Auto-Detection state machine ----------- */
@@ -453,15 +458,49 @@ static void test_4player_paddles(void)
 	assert(fbneofullpad_input_state(2, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X) == 0);
 	assert(fbneofullpad_input_state(3, RETRO_DEVICE_POINTER, 0, RETRO_DEVICE_ID_POINTER_X) == 0);
 
-	/* Frame 2 (Mouse mode): Turn P1 CW (-10 POT -> +25 mouse dx), P3 CCW (+4 POT -> -10 mouse dx) */
+	/* Frame 2 (Mouse mode, Normal 1.0x = 3.75 counts/step):
+	 * P1 CW (-10 POT -> +37 dx, rem 50), P3 CW (-4 POT -> +15 dx), P4 CCW (+4 POT -> -15 dx) */
 	mock_gpio_pot[0][0] = 104;
-	mock_gpio_pot[1][0] = 224; /* CW by 4 -> +10 dx */
-	mock_gpio_pot[1][1] = 104; /* CCW by 4 -> -10 dx */
+	mock_gpio_pot[1][0] = 224; /* CW by 4 -> +15 dx */
+	mock_gpio_pot[1][1] = 104; /* CCW by 4 -> -15 dx */
 	fbneofullpad_input_poll_frame(0);
-	assert(fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 25);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 37);
 	assert(fbneofullpad_input_state(1, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 0);
-	assert(fbneofullpad_input_state(2, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 10);
-	assert(fbneofullpad_input_state(3, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == -10);
+	assert(fbneofullpad_input_state(2, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 15);
+	assert(fbneofullpad_input_state(3, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == -15);
+
+	/* Full 0..228 rotation is reflected in-game for both Normal (1.0x) and Wide (1.35x),
+	 * with Wide emitting ~1.35x more movement per POT step (less knob rotation needed). */
+	fbneofullpad_input_flush();
+	mock_gpio_pot[0][0] = 228;
+	fbneofullpad_input_poll_frame(0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 0);
+	int norm_sweep = 0;
+	for (int pot = 227; pot >= 0; pot--) {
+		mock_gpio_pot[0][0] = pot;
+		fbneofullpad_input_poll_frame(0);
+		int16_t dx = fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
+		assert(dx >= 3 && dx <= 4);
+		norm_sweep += dx;
+	}
+	assert(norm_sweep == 855);
+
+	bmfbf_cfg.paddle_range = BMFBP_PADDLE_RANGE_WIDE;
+	fbneofullpad_input_flush();
+	mock_gpio_pot[0][0] = 228;
+	fbneofullpad_input_poll_frame(0);
+	assert(fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X) == 0);
+	int wide_sweep = 0;
+	for (int pot = 227; pot >= 0; pot--) {
+		mock_gpio_pot[0][0] = pot;
+		fbneofullpad_input_poll_frame(0);
+		int16_t dx = fbneofullpad_input_state(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_X);
+		assert(dx >= 5 && dx <= 6);
+		wide_sweep += dx;
+	}
+	assert(wide_sweep == 1153);
+	assert(wide_sweep > norm_sweep);
+	bmfbf_cfg.paddle_range = BMFBP_PADDLE_RANGE_NORMAL;
 
 	/* Regression: switching from Warlords (Mouse) to a standard digital joystick game
 	 * (BMFBP_PORT_PADDLE_NONE) while paddles are still plugged in and turned full CCW
@@ -618,8 +657,21 @@ static void test_osd_render(void)
 	fbneofullpad_osd_handle_nav(BMFBP_NAV_RIGHT);
 	assert(bmfbf_cfg.joy_mode[0] == BMFBP_GPIO_AUTO);
 
+	/* Navigate to item 3: Paddle Sensitivity toggles only between Normal (1.0x) and Wide (1.35x) */
+	bmfbf_cfg.paddle_range = BMFBP_PADDLE_RANGE_NORMAL;
+	for (int i = 0; i < 3; i++)
+		fbneofullpad_osd_handle_nav(BMFBP_NAV_DOWN);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_RIGHT);
+	assert(bmfbf_cfg.paddle_range == BMFBP_PADDLE_RANGE_WIDE);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_RIGHT);
+	assert(bmfbf_cfg.paddle_range == BMFBP_PADDLE_RANGE_NORMAL);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_LEFT);
+	assert(bmfbf_cfg.paddle_range == BMFBP_PADDLE_RANGE_WIDE);
+	fbneofullpad_osd_handle_nav(BMFBP_NAV_LEFT);
+	assert(bmfbf_cfg.paddle_range == BMFBP_PADDLE_RANGE_NORMAL);
+
 	/* Navigate to item 7: Controller & Paddle Test */
-	for (int i = 0; i < 7; i++)
+	for (int i = 0; i < 4; i++)
 		fbneofullpad_osd_handle_nav(BMFBP_NAV_DOWN);
 	fbneofullpad_osd_handle_nav(BMFBP_NAV_ACCEPT);
 	assert(fbneofullpad_osd_is_test_mode() == 1);
@@ -743,7 +795,7 @@ static void test_per_game_configs(void)
 	custom.joy_mode[0] = BMFBP_GPIO_PADDLES;
 	custom.joy_mode[1] = BMFBP_GPIO_JOYSTICK;
 	custom.paddle_route = BMFBP_PADDLE_ROUTE_ANALOG;
-	custom.paddle_range = BMFBP_PADDLE_RANGE_TIGHT;
+	custom.paddle_range = BMFBP_PADDLE_RANGE_WIDE;
 	custom.paddle_invert = 1;
 	custom.screen_scale = 92;
 	assert(fbneofullpad_gamecfg_save("tempest", &custom) == 1);
@@ -758,10 +810,14 @@ static void test_per_game_configs(void)
 	assert(active_cfg.joy_mode[0] == BMFBP_GPIO_PADDLES);
 	assert(active_cfg.joy_mode[1] == BMFBP_GPIO_JOYSTICK);
 	assert(active_cfg.paddle_route == BMFBP_PADDLE_ROUTE_ANALOG);
-	assert(active_cfg.paddle_range == BMFBP_PADDLE_RANGE_TIGHT);
+	assert(active_cfg.paddle_range == BMFBP_PADDLE_RANGE_WIDE);
 	assert(active_cfg.paddle_invert == 1);
 	assert(active_cfg.screen_scale == 92);
 	assert(ovr_mask == 0x7FFu);
+
+	/* Legacy removed paddle_range=tight safely falls back to Normal (1.0x) */
+	assert(fbneofullpad_parse_paddle_range("tight") == BMFBP_PADDLE_RANGE_NORMAL);
+	assert(fbneofullpad_parse_paddle_range("fine") == BMFBP_PADDLE_RANGE_NORMAL);
 
 	/* Partial per-game file using float scale alias overrides only screen_scale */
 	static const char scale_only[] = "scale=0.93\r\n";

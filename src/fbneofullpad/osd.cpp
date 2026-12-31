@@ -263,8 +263,7 @@ static const char *paddle_route_label(int r)
 
 static const char *paddle_range_label(int r)
 {
-	if (r == BMFBP_PADDLE_RANGE_WIDE)  return "Wide (1.35x)";
-	if (r == BMFBP_PADDLE_RANGE_TIGHT) return "Tight (0.75x)";
+	if (r == BMFBP_PADDLE_RANGE_WIDE) return "Wide (1.35x)";
 	return "Normal (1.0x)";
 }
 
@@ -673,8 +672,10 @@ static void handle_controllers_action(enum fbneofullpad_nav nav)
 		bmfbf_cfg.paddle_route = (bmfbf_cfg.paddle_route + 3 + delta) % 3;
 		fbneofullpad_apply_controller_modes();
 		break;
-	case 3: /* Paddle Sensitivity (Normal / Wide / Tight) */
-		bmfbf_cfg.paddle_range = (bmfbf_cfg.paddle_range + 3 + delta) % 3;
+	case 3: /* Paddle Sensitivity (Normal 1.0x / Wide 1.35x) */
+		bmfbf_cfg.paddle_range = (bmfbf_cfg.paddle_range == BMFBP_PADDLE_RANGE_WIDE)
+		                       ? BMFBP_PADDLE_RANGE_NORMAL
+		                       : BMFBP_PADDLE_RANGE_WIDE;
 		break;
 	case 4: /* Invert Paddles */
 		bmfbf_cfg.paddle_invert = !bmfbf_cfg.paddle_invert;

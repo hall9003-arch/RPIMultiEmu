@@ -88,7 +88,7 @@ Mirrors `BM800Pad/src/port/gamepad.c` (`update_gpio_auto()`):
 
 - **4-Player Multi-Interface Routing (`src/fbneofullpad/input.cpp`):**
   - `POT0..POT3` map to Players 1–4 (`port 0..3`), with `J1/J2` Pin 3 (Left) and Pin 4 (Right) mapped exclusively to Paddle A / B Fire (`RETRO_DEVICE_ID_JOYPAD_B` / `MOUSE_LEFT` / `POINTER_PRESSED`) without leaking Left/Right directions.
-  - Feeds `RETRO_DEVICE_MOUSE` (zero-jump fractional relative spinner deltas), `RETRO_DEVICE_ANALOG` (`LEFT X` scaled across `authentic 1.0x`, `wide 1.35x`, `tight 0.75x`, optional `paddle_invert`), and `RETRO_DEVICE_POINTER` simultaneously.
+  - Feeds `RETRO_DEVICE_MOUSE` (zero-jump fractional relative spinner deltas across the full `0..228` POT travel), `RETRO_DEVICE_ANALOG` (`LEFT X`), and `RETRO_DEVICE_POINTER` using sensitivity scaling (`authentic` / `Normal 1.0x`, `wide` / `Wide 1.35x`, optional `paddle_invert`).
   - Automatically switches FBNeo port devices via `RETRO_ENVIRONMENT_SET_CONTROLLER_INFO` / `retro_set_controller_port_device()` to `"Mouse (ball only)"` when a GPIO paddle is active on a player port (when `paddle_mode=auto` or `mouse`) and back to `"Classic"` for joysticks/gamepads.
   - Falls back to a physical USB mouse on `port 0` when GPIO Paddle 0 is inactive, and retains full 4-player USB gamepads (with dual analog sticks and `L2/R2/L3/R3`).
 - **Per-Game Configs (`src/fbneofullpad/gamecfg.cpp`):**

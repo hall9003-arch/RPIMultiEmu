@@ -10,5 +10,5 @@ Supported keys (any subset may be specified):
   joy1_mode     = auto | joystick | paddles
   joy2_mode     = auto | joystick | paddles
   paddle_mode   = auto | mouse | analog
-  paddle_range  = authentic | wide | tight
+  paddle_range  = authentic | wide
   paddle_invert = 0 | 1

@@ -308,11 +308,12 @@ int16_t fbneofullpad_pot_to_analog(int pot, int range_mode, int invert)
 	if (invert)
 		centered = -centered;
 
-	int32_t gain_pct = 100;
+	/* Sensitivity gain: 1.0x (baseline) uses 135% analog gain; 1.35x uses
+	 * 182% (135 * 1.35) so less knob rotation achieves the same movement,
+	 * while both modes reach full +/-32767 across the 0..228 POT range. */
+	int32_t gain_pct = 135;
 	if (range_mode == BMFBP_PADDLE_RANGE_WIDE)
-		gain_pct = 135;
-	else if (range_mode == BMFBP_PADDLE_RANGE_TIGHT)
-		gain_pct = 75;
+		gain_pct = 182;
 
 	int64_t scaled = ((int64_t)centered * 32767 * gain_pct) / (114 * 100);
 	if (scaled > 32767) scaled = 32767;
@@ -322,13 +323,13 @@ int16_t fbneofullpad_pot_to_analog(int pot, int range_mode, int invert)
 
 static int spinner_gain_pct(int range_mode)
 {
-	/* Relative mouse counts * 100 per POT step (0..228).
-	 * Normal: 2.5 counts/step (~570 counts across full knob travel). */
+	/* Relative mouse counts * 100 per POT step across the full 0..228 travel.
+	 * Normal (1.0x): 3.75 counts/step (855 counts across 0..228).
+	 * Wide   (1.35x): 5.06 counts/step (~1154 counts across 0..228), so the
+	 * paddle requires less movement for the same in-game rotation. */
 	if (range_mode == BMFBP_PADDLE_RANGE_WIDE)
-		return 375;
-	if (range_mode == BMFBP_PADDLE_RANGE_TIGHT)
-		return 160;
-	return 250;
+		return 506;
+	return 375;
 }
 
 void fbneofullpad_input_inject_coin(int player)

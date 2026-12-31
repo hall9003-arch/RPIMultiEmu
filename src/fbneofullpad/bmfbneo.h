@@ -57,10 +57,10 @@ extern "C" {
 #define BMFBP_PADDLE_ROUTE_MOUSE  1 /* Prefer Mouse / Spinner relative deltas */
 #define BMFBP_PADDLE_ROUTE_ANALOG 2 /* Prefer Analog Stick X / Pointer absolute position */
 
-/* Paddle sensitivity / sweep range (matches BM2600Pad paddle_range option keys) */
-#define BMFBP_PADDLE_RANGE_NORMAL 0 /* authentic: 1.0x sweep */
-#define BMFBP_PADDLE_RANGE_WIDE   1 /* wide:      1.35x / faster sweep */
-#define BMFBP_PADDLE_RANGE_TIGHT  2 /* tight:     0.75x / finer precision */
+/* Paddle sensitivity (full 0..228 POT travel reflected in-game; uses
+ * authentic/wide config keys for SD card compatibility) */
+#define BMFBP_PADDLE_RANGE_NORMAL 0 /* authentic: 1.0x sensitivity (baseline) */
+#define BMFBP_PADDLE_RANGE_WIDE   1 /* wide:      1.35x sensitivity (less knob turn) */
 
 /* Vertical screen scale / TV overscan compensation percent (70..100%) */
 #define BMFBP_SCREEN_SCALE_MIN 70
